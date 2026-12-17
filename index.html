@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="manifest.json" />
+  <title>天马互动剧场 · 1217 完整版复原</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/player.css" />
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="tm-workspace">
+    <!-- External Showcase Switcher (outside the phone frame so 402x874 UI stays 100% authentic) -->
+    <div class="tm-dock" role="toolbar" aria-label="演示入口切换">
+      <a class="tm-dock-brand" href="index.html">
+        <span class="tm-dock-mark">天</span>
+        <span>天马 · 1217 完整还原</span>
+      </a>
+      <a class="tm-dock-link is-active" href="index.html">完整软件（首页 / 推荐 / 详情 / 钱包）</a>
+      <a class="tm-dock-link" href="player-demo.html">节选 Demo：进入剧集后的播放器</a>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn" id="quickPortraitPlayer">直进竖屏短剧播放器</button>
+      <button type="button" class="tm-dock-btn" id="quickLandscapePlayer">直进横屏影游播放器</button>
+    </div>
+
+    <div class="tm-stage-wrap">
+      <div class="tm-phone" id="tmPhone">
+        <div class="tm-screen" id="tmScreen"></div>
+
+        <!-- Exact iPhone 402x62 Status Bar -->
+        <div class="tm-statusbar" aria-hidden="true">
+          <div class="tm-status-time">9:41</div>
+          <div class="tm-status-island"></div>
+          <div class="tm-status-levels">
+            <span class="tm-signal"><span></span><span></span><span></span><span></span></span>
+            <img class="tm-status-wifi" src="assets/figma/81069463d264ce5008548221269186b2e9fd7739.svg" alt="" />
+            <img class="tm-status-bat" src="assets/figma/6ca8383b42e80004f4de03e375ecc7f3c40d0636.svg" alt="" />
+          </div>
+        </div>
+        <div class="tm-home-indicator" aria-hidden="true"></div>
+        <div class="tm-toast" id="tmGlobalToast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="tm-hint-bar">
+      <b>交互提示：</b>首页支持轮播切图 / 进详情（试玩与买断双入口 / 预约 / 写剧评）/ 推荐流纵滑 / 我的页金马尼钱包与充值；点击任意剧集即进入 <b>1217 播放器</b>（轻点进度条展开剧情轴、上滑进章节剧情树、两侧上下滑调亮度音量、长按倍速并上滑锁速）。
+    </div>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+  <script>
+    (function () {
+      const phone = document.getElementById('tmPhone');
+      const screen = document.getElementById('tmScreen');
+
+      function getLiveViewport() {
+        const vv = window.visualViewport;
+        const baseW = Math.round(vv ? vv.width : window.innerWidth);
+        const baseH = Math.round(vv ? vv.height : window.innerHeight);
+        const isStandalone = window.navigator.standalone === true
+          || window.matchMedia('(display-mode: standalone)').matches
+          || window.matchMedia('(display-mode: fullscreen)').matches;
+        return { w: baseW, h: baseH, standalone: isStandalone };
+      }
+
+      function isRealMobile() {
+        const { w, h } = getLiveViewport();
+        const shortSide = Math.min(w, h);
+        return shortSide <= 500 || window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+      }
+
+      const workspaceEl = document.querySelector('.tm-workspace');
+
+      function updatePhoneScale() {
+        const { w: vw, h: vh, standalone } = getLiveViewport();
+        const isLand = phone.classList.contains('is-landscape');
+        if (isRealMobile()) {
+          if (standalone) {
+            document.documentElement.style.width = '';
+            document.documentElement.style.height = '';
+            document.body.style.width = '';
+            document.body.style.height = '';
+            workspaceEl.style.width = '';
+            workspaceEl.style.height = '';
+          } else {
+            document.documentElement.style.width = vw + 'px';
+            document.documentElement.style.height = vh + 'px';
+            document.body.style.width = vw + 'px';
+            document.body.style.height = vh + 'px';
+            workspaceEl.style.width = vw + 'px';
+            workspaceEl.style.height = vh + 'px';
+          }
+          const bw = workspaceEl.clientWidth || vw;
+          const bh = workspaceEl.clientHeight || vh;
+          const needRotate = isLand && bh > bw;
+          phone.classList.toggle('is-mobile-rotated', needRotate);
+          phone.style.width = '';
+          phone.style.height = '';
+          if (needRotate) {
+            phone.style.setProperty('--tm-rot-w', bh + 'px');
+            phone.style.setProperty('--tm-rot-h', bw + 'px');
+          } else {
+            phone.style.removeProperty('--tm-rot-w');
+            phone.style.removeProperty('--tm-rot-h');
+          }
+          phone.style.transform = '';
+          return;
+        }
+        document.documentElement.style.width = '';
+        document.documentElement.style.height = '';
+        document.body.style.width = '';
+        document.body.style.height = '';
+        workspaceEl.style.width = '';
+        workspaceEl.style.height = '';
+        phone.style.width = '';
+        phone.style.height = '';
+        phone.classList.remove('is-mobile-rotated');
+        const wrap = phone.parentElement;
+        const targetW = isLand ? 874 : 402;
+        const targetH = isLand ? 402 : 874;
+        const pad = 28;
+        const s = Math.min(1, (wrap.clientWidth - pad) / targetW, (wrap.clientHeight - pad) / targetH);
+        phone.style.transform = `scale(${s.toFixed(4)})`;
+      }
+      window.updatePhoneScale = updatePhoneScale;
+      window.addEventListener('resize', updatePhoneScale);
+      window.addEventListener('orientationchange', () => setTimeout(updatePhoneScale, 100));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updatePhoneScale);
+      }
+
+      const app = new window.TianmaApp1217(screen, phone);
+      window.__tmApp = app;
+      updatePhoneScale();
+
+      document.getElementById('quickPortraitPlayer').addEventListener('click', () => {
+        app.enterPlayer(window.TM_DATA.CATALOG[6], { trialMode: false });
+      });
+      document.getElementById('quickLandscapePlayer').addEventListener('click', () => {
+        app.enterPlayer(window.TM_DATA.CATALOG[0], { trialMode: false });
+      });
+    })();
+  </script>
+</body>
+</html>

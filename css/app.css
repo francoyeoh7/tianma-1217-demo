@@ -1,0 +1,1064 @@
+/* Tianma Interactive Theater 1217 — Full App Shell (Home, Feed, Detail, Comments, Profile, Wallet) */
+
+.ta-app {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+}
+
+.ta-page {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  background: #000;
+  padding-bottom: 106px;
+}
+
+/* ===== TOP SEGMENTED PILL ("精选 | 推荐" Figma 675:80699) ===== */
+.ta-top-seg {
+  position: absolute;
+  left: 50%;
+  top: 66px;
+  transform: translateX(-50%);
+  width: 156px;
+  height: 45px;
+  border-radius: 180px;
+  background: rgba(0, 0, 0, 0.48);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  padding: 6px;
+  z-index: 45;
+}
+
+.ta-top-seg-btn {
+  flex: 1;
+  height: 33px;
+  border-radius: 40px;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  transition: all 0.2s ease;
+}
+
+.ta-top-seg-btn.is-active {
+  background: rgba(255, 255, 255, 0.24);
+  color: rgba(255, 255, 255, 0.96);
+}
+
+/* ===== 1. FEATURED HOME HERO CAROUSEL (Figma 675:80662) ===== */
+.ta-hero {
+  position: relative;
+  width: 100%;
+  height: 546px;
+  overflow: hidden;
+  background: #050403;
+}
+
+.ta-hero-media {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ta-hero-grad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 380px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.06) 18%, rgba(0,0,0,0.28) 42%, rgba(0,0,0,0.68) 68%, rgba(0,0,0,0.95) 92%, #000 100%);
+  pointer-events: none;
+}
+
+.ta-hero-info {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 38px;
+  z-index: 4;
+}
+
+.ta-laurel {
+  width: 112px;
+  height: 36px;
+  object-fit: contain;
+  margin-left: -14px;
+  margin-bottom: 6px;
+  display: block;
+}
+
+.ta-hero-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 38px;
+  color: rgba(255, 255, 255, 0.94);
+  cursor: pointer;
+}
+
+.ta-hero-sub {
+  margin-top: 6px;
+  width: 242px;
+  font-size: 14.5px;
+  line-height: 21px;
+  color: rgba(255, 255, 255, 0.56);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ta-hero-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.ta-pill-red {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 40px;
+  background: rgba(255, 58, 58, 0.4);
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.ta-pill-red span {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.ta-pill-gray {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.22);
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.ta-pill-gray span {
+  color: rgba(255, 255, 255, 0.56);
+}
+
+/* Red Circular Hero Play Button (72x72, Figma 675:80685) */
+.ta-hero-play {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.92), rgba(135, 16, 16, 0.94));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px rgba(190, 23, 23, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.16s ease;
+}
+
+.ta-hero-play:active {
+  transform: scale(0.94);
+}
+
+.ta-hero-play img {
+  width: 18px;
+  height: 24px;
+  margin-left: 4px;
+}
+
+/* 5-Segment Hero Carousel Progress Indicator (Figma 675:80677) */
+.ta-hero-dots {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 12px;
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+
+.ta-hero-dot {
+  flex: 1;
+  height: 4px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.ta-hero-dot-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 40px;
+  background: linear-gradient(180deg, rgba(255, 58, 58, 0.88), rgba(190, 23, 23, 0.88));
+}
+
+.ta-hero-dot.is-done .ta-hero-dot-fill {
+  width: 100%;
+}
+
+/* Rounded Feed Container Below Hero (Figma 675:80663) */
+.ta-home-sheet {
+  position: relative;
+  border-radius: 32px 32px 0 0;
+  background: linear-gradient(180deg, rgba(150, 150, 150, 0.16) 0%, rgba(0, 0, 0, 0.16) 100%);
+  padding: 18px 18px 24px;
+  min-height: 400px;
+}
+
+.ta-card-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px 10px;
+  width: 100%;
+}
+
+.ta-poster-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.ta-poster-img-wrap {
+  position: relative;
+  width: 100%;
+  height: 232px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #141416;
+}
+
+.ta-poster-img-wrap img.ta-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ta-poster-img-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 110px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.4) 55%, rgba(0,0,0,0.86) 100%);
+  pointer-events: none;
+}
+
+/* Top-right hook badges matching Figma 675:80662 & 675:80706 */
+.ta-corner-badge {
+  position: absolute;
+  right: 0;
+  top: 8px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 20px 0 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-right: none;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.ta-corner-badge.is-reserve {
+  background: linear-gradient(90deg, rgba(255, 218, 7, 0.94), rgba(255, 244, 183, 0.94));
+}
+
+.ta-corner-badge.is-new {
+  background: linear-gradient(90deg, rgba(255, 58, 58, 0.94), rgba(255, 114, 114, 0.94));
+}
+
+.ta-corner-badge.is-rank {
+  background: rgba(235, 235, 240, 0.94);
+}
+
+.ta-corner-badge img {
+  width: 17px;
+  height: 17px;
+}
+
+.ta-poster-tags {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 3;
+  display: flex;
+  gap: 3px;
+}
+
+.ta-poster-tag {
+  padding: 2px 6px;
+  border-radius: 29px;
+  background: rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.ta-poster-title {
+  padding: 0 6px;
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 22px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ta-poster-sub {
+  padding: 0 6px;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: rgba(255, 255, 255, 0.48);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ===== 2. RECOMMENDATION VERTICAL FEED ("推荐" Tab) ===== */
+.ta-feed {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  background: #000;
+}
+
+.ta-feed-item {
+  position: relative;
+  width: 100%;
+  height: 874px;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  overflow: hidden;
+  background: #000;
+}
+
+.ta-feed-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ta-feed-grad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 360px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.4) 45%, rgba(0,0,0,0.92) 86%, #000 100%);
+  pointer-events: none;
+}
+
+.ta-feed-rail {
+  position: absolute;
+  right: 14px;
+  bottom: 202px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  z-index: 22;
+}
+
+.ta-feed-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+}
+
+.ta-feed-act-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ta-feed-act.is-active .ta-feed-act-icon {
+  filter: drop-shadow(0 0 8px rgba(255, 58, 58, 0.8));
+}
+
+.ta-feed-bottom {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 104px;
+  z-index: 6;
+}
+
+.ta-feed-title {
+  font-size: 19px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.ta-feed-desc {
+  font-size: 13.5px;
+  color: rgba(255, 255, 255, 0.72);
+  margin-bottom: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ta-feed-enter-cta {
+  position: relative;
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.ta-feed-cta-prog {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+  transition: width 0.2s linear;
+}
+
+/* ===== 3. BOTTOM 4-TAB NAVIGATION BAR (Figma 675:80705) ===== */
+.ta-bottom-nav {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 86px;
+  border-radius: 24px 24px 0 0;
+  background: rgba(12, 12, 14, 0.86);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 10px;
+  z-index: 66;
+}
+
+.ta-nav-btn {
+  width: 84px;
+  height: 44px;
+  border-radius: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s ease;
+}
+
+.ta-nav-btn.is-active {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.ta-nav-btn img {
+  width: 30px;
+  height: 30px;
+  opacity: 0.62;
+  transition: opacity 0.2s ease;
+}
+
+.ta-nav-btn.is-active img {
+  opacity: 1;
+}
+
+/* ===== 4. DRAMA DETAIL PAGE (Figma 543:66821 & 723:21224) ===== */
+.ta-detail-overlay {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  z-index: 70;
+  display: none;
+  flex-direction: column;
+}
+
+.ta-detail-overlay.is-open {
+  display: flex;
+}
+
+.ta-detail-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 118px;
+}
+
+.ta-detail-hero {
+  position: relative;
+  height: 416px;
+  overflow: hidden;
+}
+
+.ta-detail-hero img.ta-detail-cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ta-detail-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 220px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.68) 65%, #000 100%);
+}
+
+.ta-detail-topbar {
+  position: absolute;
+  top: 64px;
+  left: 18px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 8;
+}
+
+.ta-detail-back {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ta-detail-stills {
+  display: flex;
+  gap: 8px;
+  padding: 0 18px;
+  margin-top: -42px;
+  position: relative;
+  z-index: 6;
+  overflow-x: auto;
+}
+
+.ta-still-item {
+  position: relative;
+  width: 82px;
+  height: 42px;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ta-still-item.is-active {
+  width: 132px;
+  border-color: #ff3a3a;
+}
+
+.ta-still-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ta-still-prog {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 36%;
+  background: linear-gradient(to left, rgba(255, 58, 58, 0.82), rgba(255, 58, 58, 0.14));
+  border-right: 3px solid #ff3a3a;
+}
+
+.ta-detail-body {
+  padding: 16px 18px 0;
+}
+
+.ta-detail-title {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 34px;
+  margin-bottom: 10px;
+}
+
+.ta-detail-hooks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ta-detail-desc {
+  font-size: 14.5px;
+  line-height: 24px;
+  color: rgba(255, 255, 255, 0.64);
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+.ta-detail-desc.is-clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ta-detail-tags {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.ta-outline-tag {
+  padding: 5px 10px;
+  border-radius: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.ta-review-card {
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 16px;
+  padding: 16px;
+}
+
+.ta-review-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.ta-review-item {
+  padding: 12px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ta-detail-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 102px;
+  padding: 0 11px 32px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 38%, #000 100%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 12;
+}
+
+.ta-foot-icon-btn {
+  width: 70px;
+  height: 54px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11.5px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.ta-foot-icon-btn.is-active {
+  background: rgba(255, 58, 58, 0.28);
+  border: 1px solid rgba(255, 58, 58, 0.6);
+}
+
+.ta-foot-icon-btn img {
+  width: 24px;
+  height: 24px;
+}
+
+/* Split Trial / Buyout CTA (Figma 723:21224!) */
+.ta-split-ctas {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  height: 54px;
+}
+
+.ta-cta-red {
+  flex: 1;
+  height: 54px;
+  border-radius: 40px;
+  background: linear-gradient(180deg, rgba(255, 58, 58, 0.92), rgba(168, 20, 20, 0.96));
+  color: #fff;
+  font-size: 16.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ta-cta-gold {
+  flex: 1;
+  height: 54px;
+  border-radius: 40px;
+  background: linear-gradient(180deg, #cda84f, #9e7c32);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.ta-cta-gold img {
+  width: 18px;
+  height: 18px;
+}
+
+/* ===== 5. COMMENTS DRAWER (Figma 872:23864) ===== */
+.ta-comments-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 82;
+  display: none;
+  align-items: flex-end;
+}
+
+.ta-comments-backdrop.is-open {
+  display: flex;
+}
+
+.ta-comments-sheet {
+  width: 100%;
+  height: 616px;
+  border-radius: 20px 20px 0 0;
+  background: #1a1a1d;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 18px 28px;
+}
+
+.ta-comments-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 0;
+}
+
+.ta-comment-row {
+  display: flex;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.ta-comment-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.ta-comment-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ta-comment-input {
+  flex: 1;
+  height: 40px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 0 14px;
+  font-size: 14px;
+  color: #fff;
+  outline: none;
+}
+
+.ta-comment-send {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #ff3a3a;
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* ===== 6. PROFILE & GOLD COIN WALLET (Figma 723:19091, 19356, 20243, 19662) ===== */
+.ta-profile-hero {
+  position: relative;
+  padding: 66px 18px 20px;
+  text-align: center;
+  background: radial-gradient(ellipse 95% 80% at 50% 18%, rgba(168, 48, 36, 0.56) 0%, rgba(40, 14, 14, 0.45) 55%, #000 100%);
+}
+
+.ta-profile-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.ta-wallet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 14px 0 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  font-size: 15px;
+  font-weight: 800;
+  color: #f3c867;
+}
+
+.ta-wallet-pill img {
+  width: 22px;
+  height: 22px;
+}
+
+.ta-profile-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  margin: 0 auto 12px;
+  display: block;
+}
+
+.ta-profile-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 12px 12px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.ta-prof-tab {
+  position: relative;
+  font-size: 16px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.48);
+  padding-bottom: 8px;
+}
+
+.ta-prof-tab.is-active {
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.ta-prof-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 3px;
+  border-radius: 4px;
+  background: #ff2525;
+}
+
+.ta-owned-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 16px 16px 24px;
+}
+
+.ta-owned-card {
+  min-width: 0;
+  cursor: pointer;
+}
+
+.ta-owned-cover {
+  position: relative;
+  width: 100%;
+  height: 156px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #141416;
+  margin-bottom: 6px;
+}
+
+.ta-owned-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ta-owned-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 8px;
+  border-radius: 12px 0 10px 0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ta-owned-badge.is-gold {
+  background: #f0be4f;
+  color: #201606;
+}
+
+.ta-owned-badge.is-purple {
+  background: #7d6ef5;
+  color: #fff;
+}
+
+/* Wallet Main Modal & Full Subpages (Transactions / Recharge Center) */
+.ta-subpage {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  z-index: 84;
+  display: none;
+  flex-direction: column;
+  padding: 64px 18px 30px;
+  overflow-y: auto;
+}
+
+.ta-subpage.is-open {
+  display: flex;
+}
+
+.ta-wallet-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(6px);
+  z-index: 80;
+  display: none;
+  align-items: flex-end;
+}
+
+.ta-wallet-backdrop.is-open {
+  display: flex;
+}
+
+.ta-wallet-sheet {
+  width: 100%;
+  background: #0e0e10;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 26px 26px 0 0;
+  padding: 14px 20px 38px;
+}
+
+.ta-recharge-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.ta-tier-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: #16161a;
+  border: 1.5px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+}
+
+.ta-tier-card.is-selected {
+  border-color: #ff2b2b;
+  background: rgba(255, 43, 43, 0.1);
+}
+
+.ta-tier-card img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+.ta-tier-check {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 24px;
+  height: 22px;
+  border-radius: 10px 0 12px 0;
+  background: #ff2b2b;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.ta-tier-card.is-selected .ta-tier-check {
+  display: flex;
+}
+
+.ta-red-full-btn {
+  width: 100%;
+  height: 50px;
+  border-radius: 999px;
+  background: #ff2b22;
+  color: #fff;
+  font-size: 16.5px;
+  font-weight: 800;
+}

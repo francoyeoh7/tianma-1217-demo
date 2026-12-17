@@ -1,0 +1,8 @@
+{
+  "name": "天马互动剧场",
+  "short_name": "天马剧场",
+  "start_url": "./player-demo.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

@@ -1,0 +1,507 @@
+/* Tianma Interactive Theater 1217 — Base & Device Stage Styles */
+:root {
+  --tm-bg: #000000;
+  --tm-surface: #161618;
+  --tm-sheet: #232323;
+  --tm-card: #303031;
+  --tm-red: #ff2525;
+  --tm-red-hi: #ff3a3a;
+  --tm-red-deep: #be1717;
+  --tm-orange: #ff804a;
+  --tm-orange-switch: #ff7237;
+  --tm-trial: #ff723b;
+  --tm-gold: #ffda07;
+  --tm-text: #ffffff;
+  --tm-text-92: rgba(255, 255, 255, 0.92);
+  --tm-text-64: rgba(255, 255, 255, 0.64);
+  --tm-text-44: rgba(255, 255, 255, 0.44);
+  --tm-font: 'PingFang SC', 'SF Pro Display', 'Inter', -apple-system, BlinkMacSystemFont, 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --tm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #08090c;
+  color: var(--tm-text);
+  font-family: var(--tm-font);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+button, input {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+/* Desktop Showcase Shell (never overlays inside the 402x874 / 874x402 phone screen) */
+.tm-workspace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  background:
+    radial-gradient(ellipse 65% 50% at 50% 0%, rgba(190, 23, 23, 0.12), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 85% 95%, rgba(255, 114, 55, 0.08), transparent 60%),
+    #07080b;
+  padding: 12px 16px;
+  gap: 10px;
+}
+
+/* External Desktop Switcher / Inspector Bar */
+.tm-dock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: 1040px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(24, 24, 28, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  z-index: 40;
+}
+
+.tm-dock-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  margin-right: 2px;
+  text-decoration: none;
+}
+
+.tm-dock-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #ff3a3a, #be1717);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.tm-dock-btn, .tm-dock-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid transparent;
+  text-decoration: none;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.tm-dock-btn:hover, .tm-dock-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tm-dock-btn.is-active, .tm-dock-link.is-active {
+  color: #fff;
+  background: rgba(255, 58, 58, 0.24);
+  border-color: rgba(255, 58, 58, 0.65);
+}
+
+.tm-dock-sep {
+  width: 1px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.12);
+  margin: 0 2px;
+}
+
+/* Stage scaling container */
+.tm-stage-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+/* Exact Figma 402x874 Portrait / 874x402 Landscape Device Shell */
+.tm-phone {
+  position: relative;
+  width: 402px;
+  height: 874px;
+  background: #000000;
+  border-radius: 44px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 0 0 9px #141519,
+    0 0 0 10px rgba(255, 255, 255, 0.08),
+    0 28px 80px rgba(0, 0, 0, 0.78);
+  transform-origin: center center;
+  transition: width 0.36s var(--tm-ease), height 0.36s var(--tm-ease), border-radius 0.36s var(--tm-ease);
+  flex-shrink: 0;
+}
+
+.tm-phone.is-landscape {
+  width: 874px;
+  height: 402px;
+  border-radius: 36px;
+}
+
+.tm-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+/* Exact iOS Status Bar (402x62 portrait, hidden in landscape matching Figma) */
+.tm-statusbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 20px 0;
+  z-index: 90;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.tm-phone.is-landscape .tm-statusbar {
+  display: none;
+}
+
+.tm-status-time {
+  flex: 1;
+  text-align: center;
+  font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 22px;
+  color: #fff;
+  letter-spacing: -0.2px;
+  padding-right: 12px;
+}
+
+.tm-status-island {
+  width: 95px;
+  height: 36px;
+  border-radius: 100px;
+  background: #000;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.tm-status-levels {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding-left: 12px;
+}
+
+.tm-signal {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13.5px;
+}
+
+.tm-signal span {
+  width: 3.2px;
+  border-radius: 3px;
+  background: #fff;
+  display: block;
+}
+.tm-signal span:nth-child(1) { height: 6px; }
+.tm-signal span:nth-child(2) { height: 8.5px; }
+.tm-signal span:nth-child(3) { height: 11px; }
+.tm-signal span:nth-child(4) { height: 13.5px; }
+
+.tm-status-wifi {
+  width: 19px;
+  height: 14px;
+  display: block;
+}
+
+.tm-status-bat {
+  width: 29px;
+  height: 13.5px;
+  display: block;
+}
+
+/* Home Indicator */
+.tm-home-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 8px;
+  z-index: 95;
+  pointer-events: none;
+}
+
+.tm-home-indicator::after {
+  content: '';
+  width: 144px;
+  height: 5px;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.tm-phone.is-landscape .tm-home-indicator::after {
+  width: 224px;
+  height: 4px;
+}
+
+/* Global Toast inside phone */
+.tm-toast {
+  position: absolute;
+  left: 50%;
+  top: 118px;
+  transform: translate(-50%, -8px);
+  padding: 9px 16px;
+  border-radius: 16px;
+  background: rgba(24, 24, 28, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  white-space: normal;
+  max-width: 86%;
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s var(--tm-ease);
+}
+
+.tm-toast.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tm-phone.is-landscape .tm-toast {
+  top: 22px;
+}
+
+/* Gesture Hints Footer (outside phone) */
+.tm-hint-bar {
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.45);
+  text-align: center;
+  line-height: 1.5;
+  max-width: 920px;
+}
+.tm-hint-bar b {
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 600;
+}
+
+/* Custom thin hidden scrollbars inside mobile screen */
+.tm-scroll-x, .tm-scroll-y {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.tm-scroll-x::-webkit-scrollbar, .tm-scroll-y::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keyframes */
+@keyframes tmSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes tmShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes tmPulse {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+/* Mobile-only floating Demo switcher toggle (hidden on desktop) */
+.tm-mobile-dock-toggle {
+  display: none;
+}
+
+/* Mobile full-bleed adaptation (both portrait and landscape touch devices & compact mobile heights) */
+@media (max-width: 480px), (max-height: 500px), (hover: none) and (pointer: coarse) {
+  html, body {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: #000;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  .tm-workspace {
+    position: relative;
+    padding: 0;
+    gap: 0;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+  }
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    html, body, .tm-workspace {
+      height: 100vh !important;
+      min-height: 100vh !important;
+    }
+  }
+  .tm-stage-wrap {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .tm-hint-bar,
+  .tm-statusbar,
+  .tm-home-indicator {
+    display: none !important;
+  }
+  .tm-phone,
+  .tm-phone.is-landscape {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100% !important;
+    height: 100% !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  /* Forced 90° clockwise full-screen landscape — sized to exact .tm-workspace bounds so zero edges clip AND zero bottom gap! */
+  .tm-phone.is-mobile-rotated {
+    position: fixed !important;
+    inset: auto !important;
+    top: 50% !important;
+    left: 50% !important;
+    width: var(--tm-rot-w, 100vh) !important;
+    height: var(--tm-rot-h, 100vw) !important;
+    transform: translate(-50%, -50%) rotate(90deg) !important;
+    transform-origin: center center !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    z-index: 20;
+  }
+  /* Invisible top-left secret trigger zone for Demo presentation (zero visible UI chrome!) */
+  .tm-mobile-dock-toggle {
+    display: block;
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 4px);
+    left: calc(env(safe-area-inset-left, 0px) + 4px);
+    z-index: 260;
+    width: 84px;
+    height: 56px;
+    padding: 0;
+    border-radius: 14px;
+    background: transparent;
+    border: none;
+    color: transparent;
+    font-size: 0;
+    opacity: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tm-phone.is-landscape .tm-mobile-dock-toggle {
+    top: 4px;
+    left: max(8px, env(safe-area-inset-left, 8px));
+    width: 84px;
+    height: 52px;
+  }
+  .tm-phone.is-mobile-rotated .tm-mobile-dock-toggle {
+    top: 4px;
+    left: max(8px, env(safe-area-inset-top, 8px));
+    width: 84px;
+    height: 52px;
+  }
+  .tm-dock {
+    display: none;
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 52px);
+    left: 12px;
+    right: 12px;
+    max-width: none;
+    max-height: 70%;
+    overflow-y: auto;
+    border-radius: 18px;
+    padding: 12px;
+    gap: 8px;
+    justify-content: flex-start;
+    background: rgba(18, 18, 22, 0.94);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65);
+    z-index: 265;
+  }
+  .tm-phone.is-landscape .tm-dock {
+    top: 48px;
+    left: 16px;
+    right: 16px;
+  }
+  .tm-dock.is-mobile-open {
+    display: flex;
+  }
+  .tm-dock-brand,
+  .tm-dock-sep {
+    display: none;
+  }
+}

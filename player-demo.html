@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="manifest.json" />
+  <title>天马互动剧场 · 1217 播放器独立 Demo（剧情轴 / 章节 / 剧情树）</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/player.css" />
+</head>
+<body>
+  <div class="tm-workspace">
+    <!-- External Desktop Inspector Bar (reparented inside tmPhone on real mobile so it rotates with landscape!) -->
+    <div class="tm-dock" id="tmDock" role="toolbar" aria-label="1217 播放器组件验收切换">
+      <a class="tm-dock-brand" href="index.html">
+        <span class="tm-dock-mark">天</span>
+        <span>1217 播放器节选 Demo</span>
+      </a>
+      <a class="tm-dock-link" href="index.html">← 完整软件</a>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn is-active" id="btnPortrait">竖屏短剧</button>
+      <button type="button" class="tm-dock-btn" id="btnLandscape">横屏影游</button>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn" id="btnExpandAxis">展开剧情轴</button>
+      <button type="button" class="tm-dock-btn" id="btnFromStart">从头播放(未解锁占位)</button>
+      <button type="button" class="tm-dock-btn" id="btnBranch2">2分支</button>
+      <button type="button" class="tm-dock-btn" id="btnBranch4">4分支</button>
+      <button type="button" class="tm-dock-btn" id="btnBranch6">6分支</button>
+      <button type="button" class="tm-dock-btn" id="btnNaturalBranch">自然触发分支</button>
+      <button type="button" class="tm-dock-btn" id="btnTree">章节与剧情树</button>
+      <button type="button" class="tm-dock-btn" id="btnSettings">播放设置</button>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn" id="btnTrial">试看/买断</button>
+      <button type="button" class="tm-dock-btn" id="btnQte">影游QTE</button>
+      <button type="button" class="tm-dock-btn" id="btnDegraded">降级方案</button>
+      <button type="button" class="tm-dock-btn" id="btnGuide">新手引导</button>
+      <button type="button" class="tm-dock-btn" id="btnError">弱网失败</button>
+      <button type="button" class="tm-dock-btn" id="btnEnding">完结推荐</button>
+      <button type="button" class="tm-dock-btn" id="btnFullscreen">真机全屏</button>
+    </div>
+
+    <div class="tm-stage-wrap">
+      <div class="tm-phone" id="tmPhone">
+        <div class="tm-screen" id="tmPlayerMount"></div>
+
+        <!-- Invisible top-left trigger zone on mobile (zero visible chrome during demo presentation!) -->
+        <button type="button" class="tm-mobile-dock-toggle" id="btnMobileDock" aria-label="打开调试面板" aria-expanded="false"></button>
+
+        <!-- Exact iPhone 402x62 Status Bar -->
+        <div class="tm-statusbar" aria-hidden="true">
+          <div class="tm-status-time">9:41</div>
+          <div class="tm-status-island"></div>
+          <div class="tm-status-levels">
+            <span class="tm-signal"><span></span><span></span><span></span><span></span></span>
+            <img class="tm-status-wifi" src="assets/figma/81069463d264ce5008548221269186b2e9fd7739.svg" alt="" />
+            <img class="tm-status-bat" src="assets/figma/6ca8383b42e80004f4de03e375ecc7f3c40d0636.svg" alt="" />
+          </div>
+        </div>
+        <div class="tm-home-indicator" aria-hidden="true"></div>
+        <div class="tm-toast" id="tmGlobalToast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="tm-hint-bar">
+      <b>原生手势全支持：</b>
+      轻点画面 <b>暂停/续播</b> ·
+      左侧/右侧上下滑 <b>调亮度/音量</b> ·
+      两侧长按 <b>2.0×倍速</b>（竖屏上滑锁速/下滑反悔）·
+      拖底条 <b>帧预览（防越界）</b> ·
+      轻点底条 <b>展开剧情轴</b> ·
+      剧情轴上滑 <b>章节与剧情树</b>（点章节仅定位不切播，点待解锁摇晃提示）
+    </div>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/player.js"></script>
+  <script>
+    (function () {
+      const phone = document.getElementById('tmPhone');
+      const mount = document.getElementById('tmPlayerMount');
+      let demoBalance = 1024;
+
+      function getLiveViewport() {
+        const vv = window.visualViewport;
+        const baseW = Math.round(vv ? vv.width : window.innerWidth);
+        const baseH = Math.round(vv ? vv.height : window.innerHeight);
+        const isStandalone = window.navigator.standalone === true
+          || window.matchMedia('(display-mode: standalone)').matches
+          || window.matchMedia('(display-mode: fullscreen)').matches;
+        return { w: baseW, h: baseH, standalone: isStandalone };
+      }
+
+      function isRealMobile() {
+        const { w, h } = getLiveViewport();
+        const shortSide = Math.min(w, h);
+        return shortSide <= 500 || window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+      }
+
+      const workspaceEl = document.querySelector('.tm-workspace');
+      const dockElGlobal = document.getElementById('tmDock');
+      let manualLandscapeLock = false;
+      let player = null;
+
+      function syncMobileLayout(fromResize = false) {
+        const { w: vw, h: vh, standalone } = getLiveViewport();
+        const mobile = isRealMobile();
+        const isPhysLand = vw > vh + 40;
+        const isPhysPort = vh > vw + 40;
+
+        if (mobile) {
+          // In iOS Home Screen standalone PWA, let CSS `height: 100vh !important` fill the native canvas without
+          // fighting or overflowing WebKit's clip boundary; in Safari/WeChat/POPO, lock to exact visualViewport!
+          if (standalone) {
+            document.documentElement.style.width = '';
+            document.documentElement.style.height = '';
+            document.body.style.width = '';
+            document.body.style.height = '';
+            workspaceEl.style.width = '';
+            workspaceEl.style.height = '';
+          } else {
+            document.documentElement.style.width = vw + 'px';
+            document.documentElement.style.height = vh + 'px';
+            document.body.style.width = vw + 'px';
+            document.body.style.height = vh + 'px';
+            workspaceEl.style.width = vw + 'px';
+            workspaceEl.style.height = vh + 'px';
+          }
+
+          const bw = workspaceEl.clientWidth || vw;
+          const bh = workspaceEl.clientHeight || vh;
+
+          // Reparent dock inside phone on mobile so forced 90° landscape rotates it cleanly too!
+          if (dockElGlobal && dockElGlobal.parentElement !== phone) {
+            phone.appendChild(dockElGlobal);
+          }
+
+          // Real phone physical orientation change -> auto-switch portrait/landscape UI (preserving open Story Tree / Axis / Settings!)
+          if (fromResize && player) {
+            if (isPhysLand) {
+              manualLandscapeLock = false;
+              if (player.state.mode !== 'landscape') {
+                player.setMode('landscape', { preserveDrawer: true });
+                return;
+              }
+            } else if (isPhysPort && !manualLandscapeLock && player.state.mode === 'landscape') {
+              player.setMode('portrait', { preserveDrawer: true });
+              return;
+            }
+          }
+
+          const isLand = phone.classList.contains('is-landscape');
+          // If user chose landscape mode while holding phone upright (portrait lock on), rotate stage 90° CW using EXACT dimensions!
+          const needRotate = isLand && bh > bw;
+          phone.classList.toggle('is-mobile-rotated', needRotate);
+          phone.style.width = '';
+          phone.style.height = '';
+          if (needRotate) {
+            phone.style.setProperty('--tm-rot-w', bh + 'px');
+            phone.style.setProperty('--tm-rot-h', bw + 'px');
+          } else {
+            phone.style.removeProperty('--tm-rot-w');
+            phone.style.removeProperty('--tm-rot-h');
+          }
+          phone.style.transform = '';
+          return;
+        }
+
+        // Desktop layout
+        document.documentElement.style.width = '';
+        document.documentElement.style.height = '';
+        document.body.style.width = '';
+        document.body.style.height = '';
+        workspaceEl.style.width = '';
+        workspaceEl.style.height = '';
+        phone.style.width = '';
+        phone.style.height = '';
+        phone.style.removeProperty('--tm-rot-w');
+        phone.style.removeProperty('--tm-rot-h');
+        if (dockElGlobal && dockElGlobal.parentElement !== workspaceEl) {
+          workspaceEl.insertBefore(dockElGlobal, workspaceEl.firstChild);
+        }
+        phone.classList.remove('is-mobile-rotated');
+        const isLand = phone.classList.contains('is-landscape');
+        const wrap = phone.parentElement;
+        const targetW = isLand ? 874 : 402;
+        const targetH = isLand ? 402 : 874;
+        const pad = 28;
+        const s = Math.min(1, (wrap.clientWidth - pad) / targetW, (wrap.clientHeight - pad) / targetH);
+        phone.style.transform = `scale(${s.toFixed(4)})`;
+      }
+      window.updatePhoneScale = () => syncMobileLayout(false);
+      window.addEventListener('resize', () => syncMobileLayout(true));
+      window.addEventListener('orientationchange', () => setTimeout(() => syncMobileLayout(true), 100));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => syncMobileLayout(true));
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const physLandscapeOnLoad = isRealMobile() && window.innerWidth > window.innerHeight + 40;
+      const initMode = (urlParams.get('mode') === 'landscape' || physLandscapeOnLoad) ? 'landscape' : 'portrait';
+      if (urlParams.get('mode') === 'landscape' && isRealMobile() && window.innerHeight > window.innerWidth) {
+        manualLandscapeLock = true;
+      }
+      const initEp = initMode === 'landscape' ? window.TM_DATA.LANDSCAPE_EPISODE : window.TM_DATA.PORTRAIT_EPISODE;
+      phone.classList.toggle('is-landscape', initMode === 'landscape');
+      document.getElementById('btnPortrait').classList.toggle('is-active', initMode === 'portrait');
+      document.getElementById('btnLandscape').classList.toggle('is-active', initMode === 'landscape');
+
+      player = new window.TianmaPlayer1217(mount, {
+        episode: initEp,
+        trialMode: false,
+        showGuideOnStart: false,
+        onOrientationChange: (mode) => {
+          phone.classList.toggle('is-landscape', mode === 'landscape');
+          document.getElementById('btnPortrait').classList.toggle('is-active', mode === 'portrait');
+          document.getElementById('btnLandscape').classList.toggle('is-active', mode === 'landscape');
+          syncMobileLayout(false);
+        },
+        wallet: {
+          getBalance: () => demoBalance,
+          spend: (n) => { demoBalance = Math.max(0, demoBalance - n); return true; }
+        },
+        onClose: () => {
+          player.showToast('已自动保存进度');
+        }
+      });
+      window.__tmPlayer = player;
+      syncMobileLayout(false);
+
+      // Inspector Dock bindings
+      const byId = (id) => document.getElementById(id);
+      byId('btnPortrait').addEventListener('click', () => {
+        manualLandscapeLock = false;
+        player.setMode('portrait', { preserveDrawer: true });
+      });
+      byId('btnLandscape').addEventListener('click', () => {
+        if (isRealMobile() && window.innerHeight > window.innerWidth) manualLandscapeLock = true;
+        player.setMode('landscape', { preserveDrawer: true });
+      });
+      byId('btnExpandAxis').addEventListener('click', () => {
+        player.openExpandedAxis();
+      });
+      byId('btnFromStart').addEventListener('click', () => {
+        player.startFromBeginning(true);
+      });
+      byId('btnBranch2').addEventListener('click', () => player.triggerBranchPreview(2, 'timeline'));
+      byId('btnBranch4').addEventListener('click', () => player.triggerBranchPreview(4, 'timeline'));
+      byId('btnBranch6').addEventListener('click', () => player.triggerBranchPreview(6, 'timeline'));
+      byId('btnNaturalBranch').addEventListener('click', () => player.triggerBranchPreview(3, 'natural'));
+      byId('btnTree').addEventListener('click', () => player.openTreeDrawer());
+      byId('btnSettings').addEventListener('click', () => player.openSettingsDrawer());
+      byId('btnTrial').addEventListener('click', () => {
+        const next = !player.state.trialMode;
+        byId('btnTrial').classList.toggle('is-active', next);
+        player.setTrialMode(next);
+      });
+      byId('btnQte').addEventListener('click', () => player.triggerQTE());
+      byId('btnDegraded').addEventListener('click', () => {
+        const next = !player.state.degraded;
+        byId('btnDegraded').classList.toggle('is-active', next);
+        player.setDegraded(next);
+      });
+      // Invisible top-left mobile trigger zone + tap anywhere outside to dismiss cleanly without triggering video gestures!
+      const dockEl = byId('tmDock');
+      const mobileToggleBtn = byId('btnMobileDock');
+      const closeMobileDock = () => {
+        if (!dockEl) return;
+        dockEl.classList.remove('is-mobile-open');
+        if (mobileToggleBtn) mobileToggleBtn.setAttribute('aria-expanded', 'false');
+      };
+      if (mobileToggleBtn && dockEl) {
+        mobileToggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const open = dockEl.classList.toggle('is-mobile-open');
+          mobileToggleBtn.setAttribute('aria-expanded', String(open));
+        });
+        dockEl.addEventListener('click', (e) => {
+          if (e.target.closest('button')) {
+            closeMobileDock();
+          }
+        });
+      }
+
+      // Capture-phase outside tap dismisses dock cleanly and blocks click-through to video pause/controls
+      document.addEventListener('pointerdown', (e) => {
+        if (dockEl && dockEl.classList.contains('is-mobile-open') && !e.target.closest('#tmDock') && !e.target.closest('#btnMobileDock')) {
+          e.stopPropagation();
+          e.preventDefault();
+          closeMobileDock();
+        }
+      }, true);
+
+      byId('btnGuide').addEventListener('click', () => player.openOnboarding());
+      byId('btnError').addEventListener('click', () => player.triggerWeakNetwork());
+      byId('btnEnding').addEventListener('click', () => player.triggerEnding());
+      byId('btnFullscreen').addEventListener('click', () => {
+        const el = document.documentElement;
+        if (document.fullscreenElement || document.webkitFullscreenElement) {
+          (document.exitFullscreen || document.webkitExitFullscreen || (() => {})).call(document);
+          return;
+        }
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) {
+          Promise.resolve(req.call(el)).catch(() => {
+            player.showToast('当前内置浏览器不支持系统全屏，可点右下角用 Safari/系统浏览器打开或添加到主屏幕');
+          });
+        } else {
+          player.showToast('iOS 内置浏览器不支持全屏 API，建议用 Safari 打开并「添加到主屏幕」即可真全屏');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
