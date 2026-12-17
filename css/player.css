@@ -954,6 +954,15 @@
   transition: width 0.24s var(--tm-ease), height 0.24s var(--tm-ease), border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.tp-root.mode-landscape .tp-clip-card:not(.is-current):not(.is-locked-buy):not(.is-skeleton-locked) {
+  width: 110px;
+}
+
+/* Frontier growing card grows live every 100ms with watched progress — no sluggish width lag! */
+.tp-clip-card.is-frontier {
+  transition: height 0.2s var(--tm-ease), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
 .tp-clip-card img.tp-clip-thumb {
   width: 100%;
   height: 100%;
@@ -1132,6 +1141,16 @@
   width: 38px;
   height: 38px;
   display: block;
+}
+
+.tp-node-icon.is-game {
+  width: 41px;
+  height: 38px;
+}
+
+.tp-node-icon.is-game img {
+  width: 41px;
+  height: 38px;
 }
 
 .tp-node-icon.is-active {

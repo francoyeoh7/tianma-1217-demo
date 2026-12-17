@@ -539,7 +539,7 @@
         id: 'l_next_lock', chapter: 'lch2', col: 3, row: 0,
         title: '电报密令', synopsis: '破译小屋电报，锁定大东都新闻社秘密据点',
         video: 'assets/video/sintel/pv.mp4', thumb: 'assets/frames/sintel-pv_2.jpg', preview: 'assets/frames/sintel-pv_3.jpg', frames: ['assets/frames/sintel-pv_0.jpg', 'assets/frames/sintel-pv_1.jpg', 'assets/frames/sintel-pv_2.jpg', 'assets/frames/sintel-pv_3.jpg'],
-        dur: 44, locked: true,
+        dur: 44,
         subtitles: [
           { t: 0, text: '电报纸带吐出一串莫尔斯密码，白衣女子神色骤变。' },
           { t: 14, text: '“新闻社总部被包围了，我们必须抢在午夜前抵达钟楼。”' },
@@ -566,7 +566,7 @@
         id: 'l_ch3_start', chapter: 'lch3', col: 0, row: 0,
         title: '名片之约', synopsis: '大东都新闻社的真实意图在钟楼雨夜浮出水面',
         video: 'assets/video/echo/echo-good.mp4', thumb: 'assets/frames/echo-good_1.jpg', preview: 'assets/frames/echo-good_2.jpg', frames: ['assets/frames/echo-good_0.jpg', 'assets/frames/echo-good_1.jpg', 'assets/frames/echo-good_2.jpg', 'assets/frames/echo-good_3.jpg'],
-        dur: 46, locked: true,
+        dur: 46,
         subtitles: [
           { t: 0, text: '午夜钟声敲响，大东都新闻社顶层亮起了一盏孤灯。' },
           { t: 12, text: '你凭名片穿过重重暗哨，终于见到了那位传闻中的主编。' },
@@ -655,11 +655,11 @@
         ]
       }
     },
-    initialPath: ['l_start', 'l_lamp', 'l_window2', 'l_letter', 'l_cabin'],
-    initialVisited: ['l_start', 'l_lamp', 'l_window2', 'l_letter', 'l_rush_end', 'l_cabin', 'l_wait', 'l_wait_2'],
+    initialPath: ['l_start', 'l_lamp', 'l_window2', 'l_letter', 'l_cabin', 'l_next_lock', 'l_ch3_start'],
+    initialVisited: ['l_start', 'l_lamp', 'l_window2', 'l_letter', 'l_rush_end', 'l_cabin', 'l_next_lock', 'l_wait', 'l_wait_2', 'l_ch3_start'],
     initialBranchChoices: { lb_entry: 'lo_breath', lb_multi: 'lm_cabin' },
     initialBranchExplored: { lb_entry: ['lo_desk', 'lo_breath'], lb_multi: ['lm_gate', 'lm_cabin', 'lm_wait'] },
-    initialNode: 'l_cabin'
+    initialNode: 'l_ch3_start'
   };
 
   /* ========== 3. FULL APP CATALOG (精选首页 / 推荐流 / 详情 / 我的) ========== */

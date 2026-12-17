@@ -45,13 +45,14 @@
           Object.entries(this.episode.initialBranchExplored).map(([k, v]) => [k, new Set(v)])
         ),
         currentNodeId: this.episode.initialNode,
-        currentTime: 5.2,
+        currentTime: 12.0,
         furthestPathIndex: this.episode.initialPath.length - 1,
-        furthestTimeInLast: 5.5,
+        furthestTimeInLast: 12.0,
 
         paused: false,
         controlsVisible: true,
         expanded: false,
+        showStartSkeleton: false,
         scrubbing: false,
         axisScrubbing: false,
         scrubTarget: null,
@@ -129,8 +130,9 @@
       );
       this.state.currentNodeId = episode.initialNode;
       this.state.furthestPathIndex = episode.initialPath.length - 1;
-      this.state.currentTime = 4.5;
-      this.state.furthestTimeInLast = 4.8;
+      this.state.currentTime = 12.0;
+      this.state.furthestTimeInLast = 12.0;
+      this.state.showStartSkeleton = false;
       this.state.paused = false;
       this.state.speedLocked = false;
       this.state.baseSpeed = episode.initialSpeed || 1;
@@ -221,6 +223,7 @@
       this.state.currentTime = 3.2;
       this.state.furthestPathIndex = 0;
       this.state.furthestTimeInLast = 3.2;
+      this.state.showStartSkeleton = true;
       this._loadNode(firstId, 3.2, true);
       if (openAxis) {
         this.state.expanded = true;
@@ -1255,7 +1258,9 @@
       if (!node) return;
 
       let localRatio = Math.max(0, Math.min(1, (stripX - targetCard.offsetLeft) / Math.max(1, targetCard.offsetWidth)));
-      let localTime = localRatio * node.dur;
+      const isFrontierCard = pathIdx === this.state.furthestPathIndex;
+      const cardSpanSec = isFrontierCard ? Math.max(0.5, this.state.furthestTimeInLast) : node.dur;
+      let localTime = localRatio * cardSpanSec;
 
       // Strict unviewed future boundary clamp (Figma 872:24738 & 1015:16638)
       if (hitLockedRight || pathIdx > this.state.furthestPathIndex) {
@@ -1263,14 +1268,11 @@
         nid = this.state.path[pathIdx];
         targetCard = strip.querySelector(`.tp-clip-card[data-clip-id="${nid}"]`) || targetCard;
         localTime = this.state.furthestTimeInLast;
-        localRatio = Math.max(0, Math.min(1, localTime / (this.episode.nodes[nid]?.dur || 12)));
         this._showUnlockBubble(viewportVisX);
-      } else if (pathIdx === this.state.furthestPathIndex) {
+      } else if (isFrontierCard) {
         const maxT = this.state.furthestTimeInLast;
-        const atRightEdge = stripX > targetCard.offsetLeft + targetCard.offsetWidth - 4;
-        if (localTime > maxT + 0.15 || (atRightEdge && maxT >= node.dur - 0.5)) {
+        if (stripX > targetCard.offsetLeft + targetCard.offsetWidth + 4) {
           localTime = Math.min(node.dur, maxT);
-          localRatio = Math.max(0, Math.min(1, localTime / node.dur));
           this._showUnlockBubble(viewportVisX);
         }
       }
@@ -1307,6 +1309,9 @@
 
       if (oldCard) {
         oldCard.classList.remove('is-current');
+        const oldFm = this._getFrontierCardMetrics(oldCard.dataset.clipId, false);
+        oldCard.classList.toggle('is-frontier', oldFm.isFrontier);
+        oldCard.style.width = oldFm.widthPx !== null ? `${oldFm.widthPx}px` : '';
         const inner = oldCard.querySelector('.tp-clip-inner');
         if (inner) {
           while (inner.firstChild) {
@@ -1318,6 +1323,9 @@
       }
 
       newCard.classList.add('is-current');
+      const newFm = this._getFrontierCardMetrics(nextNid, true);
+      newCard.classList.toggle('is-frontier', newFm.isFrontier);
+      newCard.style.width = newFm.widthPx !== null ? `${newFm.widthPx}px` : '';
       let inner = newCard.querySelector('.tp-clip-inner');
       if (!inner) {
         inner = document.createElement('div');
@@ -1396,18 +1404,38 @@
       return (tRect.left + tRect.width / 2) - rootRect.left;
     }
 
+    _getFrontierCardMetrics(nid, isCur) {
+      const pathIdx = this.state.path.indexOf(nid);
+      const isFrontier = pathIdx === this.state.furthestPathIndex;
+      const node = this.episode.nodes[nid];
+      const dur = Math.max(1, node?.dur || 12);
+      if (isFrontier) {
+        // Frontier card grows smoothly from minW to fullW as furthestTimeInLast grows — ZERO unwatched area right of needle!
+        const watchedSpan = Math.max(0.5, Math.min(dur, this.state.furthestTimeInLast));
+        const watchedFrac = Math.max(0, Math.min(1, watchedSpan / dur));
+        const fullW = isCur
+          ? (this.state.mode === 'landscape' ? 168 : 161)
+          : (this.state.mode === 'landscape' ? 110 : 88);
+        const minW = isCur ? 54 : 46;
+        const widthPx = Math.round(minW + (fullW - minW) * watchedFrac);
+        const pct = isCur ? Math.max(4, Math.min(100, (this.state.currentTime / watchedSpan) * 100)) : 0;
+        return { isFrontier: true, widthPx, pct, spanSec: watchedSpan };
+      }
+      const pct = isCur ? Math.max(4, Math.min(96, (this.state.currentTime / dur) * 100)) : 0;
+      return { isFrontier: false, widthPx: null, pct, spanSec: dur };
+    }
+
     _centerExpandedPlayhead(smooth = false, preferredX = null) {
       const strip = this.el.expandedStrip;
       if (!strip || !this.state.expanded) return;
       const curCard = strip.querySelector('.tp-clip-card.is-current');
       if (!curCard) return;
-      const node = this.episode.nodes[this.state.currentNodeId];
-      const ratio = node ? Math.max(0.05, Math.min(0.95, this.state.currentTime / Math.max(1, node.dur))) : 0.5;
+      const fm = this._getFrontierCardMetrics(this.state.currentNodeId, true);
+      const ratio = fm.pct / 100;
       const needleX = curCard.offsetLeft + curCard.offsetWidth * ratio;
       const stripW = strip.clientWidth || this.el.root.clientWidth || 402;
-      const maxScroll = Math.max(0, strip.scrollWidth - stripW);
 
-      // Sync expanded needle horizontal screen position to the collapsed progress bar thumb position!
+      // Sync expanded needle horizontal screen position to the EXACT collapsed progress bar thumb position!
       let targetScreenX = preferredX;
       if (targetScreenX === null || !Number.isFinite(targetScreenX)) {
         const m = this._getLiveRailMetrics();
@@ -1419,17 +1447,19 @@
         targetScreenX = padL + progressRatio * bodyW;
       }
 
-      // Align needle to targetScreenX while keeping the entire active red card cleanly visible
-      // (at the far right frontier, leaves a crisp ~28px peek of the single "未解锁" card mirroring `····`!)
+      // Match right margin to the exact trailing space right of collapsed progress bar dot (e.g. `····` width)
+      // so when playing at the frontier, the needle lands at the EXACT same X coordinate as the collapsed rail dot!
       const hasRightPlaceholder = Boolean(strip.querySelector('.tp-clip-card.is-skeleton-locked, .tp-clip-card.is-locked-buy'));
-      const rightClearance = hasRightPlaceholder ? 34 : 16;
-      const minScrollForCardRight = Math.max(0, curCard.offsetLeft + curCard.offsetWidth + rightClearance - stripW);
-      const maxScrollForCardLeft = Math.max(0, curCard.offsetLeft - 16);
+      if (!hasRightPlaceholder) {
+        const rightPad = Math.max(24, Math.min(140, Math.round(stripW - targetScreenX)));
+        strip.style.paddingRight = `${rightPad}px`;
+      } else {
+        strip.style.paddingRight = '';
+      }
+
+      const maxScroll = Math.max(0, strip.scrollWidth - stripW);
       const desiredScroll = needleX - targetScreenX;
-      const boundedScroll = minScrollForCardRight <= maxScrollForCardLeft
-        ? Math.max(minScrollForCardRight, Math.min(maxScrollForCardLeft, desiredScroll))
-        : minScrollForCardRight;
-      const targetLeft = Math.max(0, Math.min(maxScroll, boundedScroll));
+      const targetLeft = Math.max(0, Math.min(maxScroll, desiredScroll));
       strip.scrollTo({ left: targetLeft, behavior: smooth ? 'smooth' : 'auto' });
     }
 
@@ -2048,33 +2078,36 @@
       `;
     }
 
-    // Keeps the expanded playhead aligned and centered in viewport when opening / switching clips.
+    // Keeps the expanded playhead aligned with the collapsed rail dot and grows the frontier segment dynamically!
     _renderExpandedStrip(opts = {}) {
       const strip = this.el.expandedStrip;
       let html = '';
-      this.state.path.forEach((nid) => {
+      const lastIdx = this.state.path.length - 1;
+      this.state.path.forEach((nid, idx) => {
         const node = this.episode.nodes[nid];
         if (!node) return;
         const isCur = nid === this.state.currentNodeId;
-        const pct = isCur ? Math.max(4, Math.min(96, (this.state.currentTime / node.dur) * 100)) : 0;
+        const fm = this._getFrontierCardMetrics(nid, isCur);
+        const widthStyle = fm.widthPx !== null ? ` style="width:${fm.widthPx}px"` : '';
+        const frontierCls = fm.isFrontier ? ' is-frontier' : '';
 
         if (isCur) {
           html += `
-            <div class="tp-clip-card is-current" data-clip-id="${nid}">
+            <div class="tp-clip-card is-current${frontierCls}" data-clip-id="${nid}"${widthStyle}>
               <div class="tp-clip-inner">
                 <img class="tp-clip-thumb" src="${node.thumb}" alt="" />
-                <div class="tp-clip-red-fill" style="width:${pct.toFixed(1)}%"></div>
+                <div class="tp-clip-red-fill" style="width:${fm.pct.toFixed(1)}%"></div>
                 <div class="tp-clip-grad"></div>
                 <div class="tp-clip-label">${node.title}</div>
               </div>
-              <div class="tp-clip-needle-hit" data-needle-hit="1" style="left:${pct.toFixed(1)}%">
+              <div class="tp-clip-needle-hit" data-needle-hit="1" style="left:${fm.pct.toFixed(1)}%">
                 <img class="tp-clip-needle" src="${A.playheadNeedle}" alt="" />
               </div>
             </div>
           `;
         } else {
           html += `
-            <div class="tp-clip-card" data-clip-id="${nid}">
+            <div class="tp-clip-card${frontierCls}" data-clip-id="${nid}"${widthStyle}>
               <img class="tp-clip-thumb" src="${node.thumb}" alt="" />
               <div class="tp-clip-grad"></div>
               <div class="tp-clip-label">${node.title}</div>
@@ -2082,22 +2115,25 @@
           `;
         }
 
-        if (node.nextBranch) {
-          const isSelectedBranch = this.state.branchOpen && this.state.branchId === node.nextBranch;
-          html += `
-            <button type="button" class="tp-node-icon ${isSelectedBranch ? 'is-active' : ''}" data-branch-icon="${node.nextBranch}" aria-label="展开分支选项">
-              <img src="${isSelectedBranch ? A.shuffleActive : A.shuffleNormal}" alt="" />
-            </button>
-          `;
-        }
+        // Only show branch / game icons BETWEEN already-completed segments — NEVER to the right of the growing frontier needle!
+        if (idx < lastIdx) {
+          if (node.nextBranch) {
+            const isSelectedBranch = this.state.branchOpen && this.state.branchId === node.nextBranch;
+            html += `
+              <button type="button" class="tp-node-icon ${isSelectedBranch ? 'is-active' : ''}" data-branch-icon="${node.nextBranch}" aria-label="展开分支选项">
+                <img src="${isSelectedBranch ? A.shuffleActive : A.shuffleNormal}" alt="" />
+              </button>
+            `;
+          }
 
-        // Hexagon Game icon ONLY in Interactive Movie-Game (Figma 721:83748)
-        if (node.nextGame && this.episode.type === 'game') {
-          html += `
-            <button type="button" class="tp-node-icon" data-game-icon="${node.nextGame}" aria-label="进入互动玩法节点">
-              <img src="${A.gameHex}" alt="" />
-            </button>
-          `;
+          // Exact Figma upright flat-top hexagon Game icon (Interactive Movie-Game only, Figma 721:83748)
+          if (node.nextGame && this.episode.type === 'game') {
+            html += `
+              <button type="button" class="tp-node-icon is-game" data-game-icon="${node.nextGame}" aria-label="进入互动玩法节点">
+                <img src="${A.gameHex}" alt="" />
+              </button>
+            `;
+          }
         }
       });
 
@@ -2111,23 +2147,13 @@
             </div>
           </div>
         `;
-      } else {
-        // When no further watched story segments exist to the right (e.g. starting from scratch or before ending),
-        // append dashed wireframe "未解锁" skeleton placeholders fading rightward so right side is never awkwardly empty!
-        const lastNid = this.state.path[this.state.path.length - 1];
-        const lastNode = this.episode.nodes[lastNid];
-        const hasMoreStoryAhead = Boolean(lastNode && !lastNode.isEnding);
-        if (hasMoreStoryAhead) {
-          const lockSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="3" y="7" width="10" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2C5.5 3.7 6.62 2.5 8 2.5C9.38 2.5 10.5 3.7 10.5 5.2V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
-          // Only fill multiple fading skeletons when starting from segment 1 (otherwise right side would be empty);
-          // once watched history exists, show just 1 compact "未解锁" card so playhead stays synced with collapsed rail!
-          const skelCount = this.state.path.length <= 1
-            ? (this.state.mode === 'landscape' ? 3 : 2)
-            : 1;
-          for (let k = 0; k < skelCount; k++) {
-            const fadeCls = k === 0 ? '' : (k === 1 ? 'is-fade-1' : 'is-fade-2');
-            html += `<div class="tp-clip-card is-skeleton-locked ${fadeCls}" data-skel-locked="1">${lockSvg}<span>未解锁</span></div>`;
-          }
+      } else if (this.state.showStartSkeleton && this.state.path.length <= 1) {
+        // Only show wireframe "未解锁" placeholders in the dedicated fresh-start mode (when path has only 1 segment)
+        const lockSvg = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><rect x="3" y="7" width="10" height="7" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2C5.5 3.7 6.62 2.5 8 2.5C9.38 2.5 10.5 3.7 10.5 5.2V7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+        const skelCount = this.state.mode === 'landscape' ? 3 : 2;
+        for (let k = 0; k < skelCount; k++) {
+          const fadeCls = k === 0 ? '' : (k === 1 ? 'is-fade-1' : 'is-fade-2');
+          html += `<div class="tp-clip-card is-skeleton-locked ${fadeCls}" data-skel-locked="1">${lockSvg}<span>未解锁</span></div>`;
         }
       }
 
@@ -2205,11 +2231,25 @@
     _updateActiveClipProgress() {
       const node = this.episode.nodes[this.state.currentNodeId];
       if (!node) return;
-      const pct = Math.max(4, Math.min(96, (this.state.currentTime / node.dur) * 100)).toFixed(1) + '%';
-      const fill = this.el.expandedStrip.querySelector('.tp-clip-card.is-current .tp-clip-red-fill');
-      const needleHit = this.el.expandedStrip.querySelector('.tp-clip-card.is-current .tp-clip-needle-hit');
-      if (fill) fill.style.width = pct;
-      if (needleHit) needleHit.style.left = pct;
+      const strip = this.el.expandedStrip;
+      const curCard = strip.querySelector('.tp-clip-card.is-current');
+      if (!curCard) return;
+      const fm = this._getFrontierCardMetrics(this.state.currentNodeId, true);
+      if (fm.isFrontier && fm.widthPx !== null) {
+        curCard.style.width = `${fm.widthPx}px`;
+      }
+      const pctStr = fm.pct.toFixed(1) + '%';
+      const fill = curCard.querySelector('.tp-clip-red-fill');
+      const needleHit = curCard.querySelector('.tp-clip-needle-hit');
+      if (fill) fill.style.width = pctStr;
+      if (needleHit) needleHit.style.left = pctStr;
+      // While watching live at the growing frontier, keep the right-edge needle smoothly anchored in place as the card grows!
+      if (fm.isFrontier && !this.state.axisScrubbing && fm.pct >= 98.5 && !this.state.showStartSkeleton) {
+        const maxScroll = Math.max(0, strip.scrollWidth - strip.clientWidth);
+        if (Math.abs(strip.scrollLeft - maxScroll) < 40) {
+          strip.scrollLeft = maxScroll;
+        }
+      }
     }
 
     _renderBranchLayer() {
