@@ -1,0 +1,2907 @@
+/* Tianma Interactive Theater 1217 — Strict Figma 1217 Player UI Styles */
+
+.tp-root {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  overflow: hidden;
+  overflow: clip;
+  touch-action: none;
+  container-type: size;
+}
+
+/* ===== 1. VIDEO VIEWPORT (Adapts cleanly when Settings or Chapters/Tree open!) ===== */
+.tp-video-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  overflow: hidden;
+  transition: left 0.32s var(--tm-ease), top 0.32s var(--tm-ease), width 0.32s var(--tm-ease), height 0.32s var(--tm-ease), border-radius 0.32s var(--tm-ease);
+  z-index: 1;
+}
+
+/* Portrait Settings open -> clean centered 9:16 video above the bottom sheet on every screen size (Figma 796:16158) */
+.tp-root.mode-portrait.is-settings-open .tp-video-stage {
+  left: 50%;
+  top: max(12px, env(safe-area-inset-top, 12px));
+  height: calc(100cqh - 348px - env(safe-area-inset-bottom, 0px) - max(12px, env(safe-area-inset-top, 12px)));
+  width: min(92cqw, calc((100cqh - 348px - env(safe-area-inset-bottom, 0px) - max(12px, env(safe-area-inset-top, 12px))) * 0.5625));
+  border-radius: 12px;
+  transform: translateX(-50%);
+}
+
+/* Portrait Chapters/Tree open -> upper 9:16 video cleanly centered above drawer on every screen height */
+.tp-root.mode-portrait.is-tree-open .tp-video-stage {
+  left: 50%;
+  top: 0;
+  height: clamp(210px, 36cqh, 322px);
+  width: min(76cqw, calc(clamp(210px, 36cqh, 322px) * 0.5625));
+  transform: translateX(-50%);
+}
+
+/* Landscape Chapters/Tree open -> clean full-width upper video strip above drawer (Figma 801:16633) */
+.tp-root.mode-landscape.is-tree-open .tp-video-stage {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: clamp(66px, 22%, 98px);
+}
+
+.tp-video-el, .tp-poster-el {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.tp-poster-el {
+  z-index: 1;
+  background: #050507;
+  opacity: 1;
+}
+
+.tp-video-el {
+  z-index: 2;
+  background: transparent;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+
+.tp-video-stage.is-video-ready .tp-video-el {
+  opacity: 1;
+}
+
+/* Soft translucent bottom vignette (never solid opaque #000 so bottom of iPhone 16 Pro Max never looks like a black bar!) */
+.tp-vignette-bottom {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 220px;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.08) 28%, rgba(0,0,0,0.38) 64%, rgba(0,0,0,0.72) 100%);
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.25s ease, height 0.25s ease;
+}
+
+.tp-root.mode-landscape .tp-vignette-bottom {
+  height: 152px;
+}
+
+/* Figma 878:3653: Dim full frame subtly while scrubbing in landscape so preview frame & text pop crisply */
+.tp-root.mode-landscape.is-scrubbing .tp-vignette-bottom {
+  height: 100%;
+  background: linear-gradient(180deg, rgba(0,0,0,0.34) 0%, rgba(0,0,0,0.42) 45%, rgba(0,0,0,0.88) 85%, #000 100%);
+}
+
+.tp-root.is-branch-tray .tp-vignette-bottom {
+  height: 624px;
+}
+
+.tp-root.mode-landscape.is-branch-tray .tp-vignette-bottom {
+  height: 220px;
+}
+
+.tp-root.is-settings-open .tp-vignette-bottom,
+.tp-root.is-tree-open .tp-vignette-bottom {
+  opacity: 0;
+}
+
+/* Landscape right-to-left dark backdrop fade (for landscape settings & landscape branches) */
+.tp-vignette-right {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 440px;
+  height: 100%;
+  background: linear-gradient(270deg, rgba(0,0,0,0.88) 0%, rgba(0,0,0,0.58) 54%, rgba(0,0,0,0) 100%);
+  pointer-events: none;
+  z-index: 25;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.tp-root.mode-landscape.is-settings-open .tp-vignette-right,
+.tp-root.mode-landscape.is-branch-open .tp-vignette-right {
+  opacity: 1;
+}
+
+/* Interactive Gesture Layer */
+.tp-gesture-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+}
+
+/* Subtitles — crisp natural height right above progress bar & expanded story strip (never floating high!) */
+.tp-subtitle {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: max(84px, calc(env(safe-area-inset-bottom, 0px) + 66px));
+  text-align: center;
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.65);
+  z-index: 10;
+  pointer-events: none;
+  transition: opacity 0.2s ease, bottom 0.28s var(--tm-ease);
+}
+
+.tp-root.mode-portrait.is-trial .tp-subtitle {
+  bottom: max(128px, calc(env(safe-area-inset-bottom, 0px) + 110px));
+}
+
+.tp-root.mode-portrait.is-expanded .tp-subtitle {
+  bottom: max(136px, calc(env(safe-area-inset-bottom, 0px) + 118px));
+}
+
+.tp-root.mode-landscape .tp-subtitle {
+  bottom: max(54px, calc(env(safe-area-inset-bottom, 0px) + 42px));
+  font-size: 14px;
+}
+
+.tp-root.mode-landscape.is-expanded .tp-subtitle {
+  bottom: max(106px, calc(env(safe-area-inset-bottom, 0px) + 90px));
+}
+
+.tp-root.is-scrubbing .tp-subtitle,
+.tp-root.is-unlock-bubble-open .tp-subtitle,
+.tp-root.is-branch-open .tp-subtitle,
+.tp-root.is-tree-open .tp-subtitle,
+.tp-root.is-settings-open .tp-subtitle,
+.tp-root.is-ending .tp-subtitle {
+  opacity: 0;
+}
+
+/* ===== 2. TOP-RIGHT MERGED CAPSULE (Figma 865:9813) + LOCKED SPEED PILL + DEGRADED STORYLINE PILL ===== */
+.tp-top-right {
+  position: absolute;
+  top: 66px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 45;
+  pointer-events: none;
+}
+
+.tp-root.mode-landscape .tp-top-right {
+  top: 18px;
+  right: max(24px, calc(env(safe-area-inset-right, 0px) + 16px));
+  transition: opacity 0.22s ease;
+}
+
+/* Figma 675:81547 & 693:26913: Dim top-right capsule subtly behind landscape right branch panel */
+.tp-root.mode-landscape.is-branch-open .tp-top-right {
+  opacity: 0.24;
+}
+
+/* Subtle non-1x base speed indicator pill (Figma 675:81547 & 1036:29906: "1.25x") */
+.tp-base-speed-pill {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 13px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 13.5px;
+  font-weight: 600;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.tp-root.has-custom-speed:not(.is-speed-locked) .tp-base-speed-pill {
+  display: inline-flex;
+}
+
+.tp-root.has-custom-speed.is-controls-visible .tp-base-speed-pill,
+.tp-root.has-custom-speed.is-paused .tp-base-speed-pill,
+.tp-root.has-custom-speed.is-expanded .tp-base-speed-pill,
+.tp-root.has-custom-speed.is-branch-open .tp-base-speed-pill {
+  opacity: 1;
+}
+
+.tp-root.is-settings-open .tp-base-speed-pill,
+.tp-root.is-tree-open .tp-base-speed-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tp-capsule {
+  display: flex;
+  align-items: center;
+  width: 83px;
+  height: 40px;
+  padding: 2px 10px 2px 2px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  justify-content: space-between;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s var(--tm-ease);
+}
+
+.tp-root.is-controls-visible .tp-capsule,
+.tp-root.is-paused .tp-capsule,
+.tp-root.is-expanded .tp-capsule,
+.tp-root.is-scrubbing .tp-capsule,
+.tp-root.is-holding-speed .tp-capsule,
+.tp-root.is-branch-open .tp-capsule,
+.tp-root.is-tree-open .tp-capsule,
+.tp-root.is-error .tp-capsule,
+.tp-root.is-ending .tp-capsule {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.tp-root.is-settings-open .tp-capsule,
+.tp-root.mode-landscape.is-tree-open .tp-capsule {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.tp-btn-settings {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tp-btn-settings .tp-cover-ring {
+  position: absolute;
+  inset: 0;
+  width: 36px;
+  height: 36px;
+}
+
+.tp-btn-settings .tp-cover-img {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  animation: tmSpin 14s linear infinite;
+}
+
+.tp-root.is-paused .tp-btn-settings .tp-cover-img {
+  animation-play-state: paused;
+}
+
+.tp-btn-close {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tp-btn-close img {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+/* Degraded simple drama "故事线" pill (Figma 838:8760) */
+.tp-storyline-pill {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  height: 40px;
+  padding: 0 13px 0 10px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: auto;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+}
+
+.tp-root.is-degraded .tp-storyline-pill {
+  display: inline-flex;
+}
+
+.tp-root.is-degraded.is-controls-visible .tp-storyline-pill,
+.tp-root.is-degraded.is-paused .tp-storyline-pill,
+.tp-root.is-degraded.is-scrubbing .tp-storyline-pill {
+  opacity: 1;
+}
+
+.tp-storyline-pill img {
+  width: 18px;
+  height: 18px;
+}
+
+/* Locked Speed Permanent Top-Right Badge (Figma 721:85066) */
+.tp-speed-locked-pill {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 40px;
+  background: rgba(255, 37, 37, 0.18);
+  border: 1px solid rgba(255, 58, 58, 0.34);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.tp-root.is-speed-locked .tp-speed-locked-pill {
+  display: inline-flex;
+}
+
+.tp-root.is-speed-locked.is-settings-open .tp-speed-locked-pill,
+.tp-root.is-speed-locked.is-tree-open .tp-speed-locked-pill {
+  display: none;
+}
+
+.tp-speed-locked-pill img {
+  width: 16px;
+  height: 16px;
+}
+
+/* ===== 3. CENTER PAUSE ICON (Figma 865:9802) ===== */
+.tp-pause-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(0.86);
+  width: 80px;
+  height: 80px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 20;
+  transition: opacity 0.18s ease, transform 0.22s var(--tm-ease);
+}
+
+.tp-root.is-paused:not(.is-tree-open):not(.is-settings-open):not(.is-branch-open):not(.is-ending):not(.is-error):not(.is-buyout-open):not(.is-qte-open) .tp-pause-center {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  pointer-events: auto;
+}
+
+.tp-pause-center img {
+  width: 80px;
+  height: 80px;
+  display: block;
+}
+
+/* ===== 4. BRIGHTNESS / VOLUME HUD CAPSULE (Figma 721:84307) ===== */
+.tp-hud-capsule {
+  position: absolute;
+  left: 50%;
+  top: 146px;
+  transform: translate(-50%, -6px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 184px;
+  height: 44px;
+  padding: 0 16px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(18px);
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.18s var(--tm-ease);
+}
+
+.tp-root.mode-landscape .tp-hud-capsule {
+  top: 20px;
+}
+
+.tp-hud-capsule.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.tp-hud-icon {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.tp-hud-track {
+  flex: 1;
+  height: 5px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.tp-hud-fill {
+  height: 100%;
+  border-radius: 10px;
+  background: #ff2525;
+  width: 65%;
+}
+
+/* ===== 5. TRIAL COUNTDOWN PILL (Figma 675:82177 & 721:85871) ===== */
+.tp-trial-pill {
+  position: absolute;
+  left: 18px;
+  bottom: 92px;
+  display: none;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  font-size: 14px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+  z-index: 30;
+  transition: opacity 0.2s ease;
+}
+
+.tp-trial-pill.is-warn {
+  color: #ff9c59;
+  border-color: rgba(255, 114, 59, 0.45);
+  background: rgba(255, 114, 59, 0.16);
+}
+
+.tp-root.is-trial .tp-trial-pill {
+  display: inline-flex;
+}
+
+/* Landscape puts trial badge top-left per annotation 721:85871 & 721:86206 */
+.tp-root.mode-landscape.is-trial .tp-trial-pill {
+  left: max(26px, calc(env(safe-area-inset-left, 0px) + 18px));
+  top: 20px;
+  bottom: auto;
+}
+
+/* Hide trial pill when scrubbing, expanded branch mode, tree open, or settings open (Figma 820:3003 & 721:83750) */
+.tp-root.is-scrubbing .tp-trial-pill,
+.tp-root.is-expanded .tp-trial-pill,
+.tp-root.is-tree-open .tp-trial-pill,
+.tp-root.is-settings-open .tp-trial-pill,
+.tp-root.is-ending .tp-trial-pill,
+.tp-root.is-branch-open .tp-trial-pill {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ===== 6. SCRUB PREVIEW FRAME CARD (Figma 675:82137 & 721:84214 & 721:85875) ===== */
+.tp-scrub-preview {
+  position: absolute;
+  left: 50%;
+  bottom: 112px;
+  max-width: calc(100% - 36px);
+  transform: translateX(-50%) scale(0.95);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 42;
+  transition: opacity 0.16s ease, transform 0.2s var(--tm-ease), bottom 0.22s var(--tm-ease);
+}
+
+.tp-root.is-expanded .tp-scrub-preview {
+  bottom: 132px;
+}
+
+.tp-root.mode-landscape .tp-scrub-preview {
+  bottom: 84px;
+}
+
+.tp-root.mode-landscape.is-expanded .tp-scrub-preview {
+  bottom: 118px;
+}
+
+.tp-root.is-scrubbing .tp-scrub-preview {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.tp-scrub-frame {
+  width: 142px;
+  height: 244px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+  background: #111;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  margin-bottom: 12px;
+}
+
+.tp-root.mode-landscape .tp-scrub-frame {
+  width: 236px;
+  height: 132px;
+  margin-bottom: 8px;
+}
+
+.tp-scrub-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tp-scrub-synopsis {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+  color: rgba(255, 255, 255, 0.94);
+  text-align: center;
+  max-width: min(280px, 100%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+  margin-bottom: 4px;
+}
+
+.tp-root.mode-landscape .tp-scrub-synopsis {
+  max-width: min(380px, 100%);
+}
+
+.tp-scrub-time {
+  font-family: 'Inter', sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.tp-scrub-time span {
+  color: rgba(255, 255, 255, 0.36);
+}
+
+/* ===== 7. LONG-PRESS SPEED HINT & FOOTER (Figma 721:84498 & 721:84561) ===== */
+.tp-speed-lock-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 124px;
+  transform: translateX(-50%) translateY(6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 14px;
+  font-weight: 600;
+  z-index: 44;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.18s ease;
+}
+
+.tp-speed-lock-hint img {
+  width: 14px;
+  height: 14px;
+}
+
+.tp-root.mode-portrait.is-holding-speed .tp-speed-lock-hint {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.tp-root.mode-portrait.is-holding-speed.is-lock-armed .tp-speed-lock-hint {
+  background: rgba(226, 226, 230, 0.95);
+  color: #161618;
+  border-color: #fff;
+}
+
+.tp-speed-bottom-label {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #fff;
+  z-index: 44;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.tp-root.mode-landscape .tp-speed-bottom-label {
+  left: max(32px, calc(env(safe-area-inset-left, 0px) + 18px));
+  bottom: max(56px, calc(env(safe-area-inset-bottom, 0px) + 48px));
+  transform: none;
+}
+
+.tp-root.is-holding-speed .tp-speed-bottom-label {
+  opacity: 1;
+}
+
+.tp-speed-bottom-label img {
+  width: 18px;
+  height: 14px;
+}
+
+/* ===== 8. COLLAPSED SEGMENTED PROGRESS BAR (Figma 675:82098 & 675:82137 & 693:24742) ===== */
+.tp-rail-wrap {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  height: 44px; /* 44pt touch target per Figma 721:85871 */
+  display: flex;
+  align-items: center;
+  z-index: 38;
+  cursor: pointer;
+  transition: bottom 0.28s var(--tm-ease), opacity 0.2s ease, transform 0.22s var(--tm-ease);
+}
+
+.tp-root.mode-landscape .tp-rail-wrap {
+  left: max(32px, calc(env(safe-area-inset-left, 0px) + 18px));
+  right: max(32px, calc(env(safe-area-inset-right, 0px) + 18px));
+  bottom: max(18px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+}
+
+/* Lifted up when long-pressing speed in portrait */
+.tp-root.mode-portrait.is-holding-speed .tp-rail-wrap {
+  bottom: 72px;
+}
+
+/* Attached pixel-perfectly right above Chapters/Story Tree drawer on EVERY real screen height (Figma 693:24742 & 801:16633) */
+.tp-root.mode-portrait.is-tree-open .tp-rail-wrap {
+  top: calc(clamp(210px, 36cqh, 322px) - 34px);
+  bottom: auto;
+}
+
+.tp-root.mode-landscape.is-tree-open .tp-rail-wrap {
+  top: calc(clamp(58px, 20%, 88px) - 34px);
+  bottom: auto;
+}
+
+.tp-root.is-expanded .tp-rail-wrap,
+.tp-root.mode-portrait.is-settings-open .tp-rail-wrap,
+.tp-root.mode-landscape.is-ending .tp-rail-wrap {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Figma 693:24318: Landscape settings keeps collapsed progress bar softly visible at bottom-left */
+.tp-root.mode-landscape.is-settings-open .tp-rail-wrap {
+  right: 340px;
+  opacity: 0.9;
+}
+
+.tp-rail-track {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 14px;
+}
+
+.tp-rail-body {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+}
+
+/* Live-stream watched container: grows smoothly all the way to the left edge of `····` (100% of rail-body), then compresses left segments cleanly! */
+.tp-rail-watched {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+  flex-shrink: 0;
+  min-width: 14px;
+  max-width: 100%;
+}
+
+.tp-rail-seg {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.3);
+  flex-shrink: 1;
+  min-width: 3px;
+  overflow: visible;
+  transition: height 0.16s ease, background 0.16s ease;
+}
+
+.tp-rail-seg.is-future-tail {
+  flex: 1 1 0%;
+  min-width: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+}
+
+.tp-rail-seg:first-child {
+  border-top-left-radius: 20px;
+  border-bottom-left-radius: 20px;
+}
+
+.tp-rail-seg.is-last-main {
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
+}
+
+.tp-rail-seg-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.72);
+  width: 0%;
+  transition: background 0.16s ease;
+}
+
+.tp-rail-thumb {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translate(50%, -50%);
+  width: 4px;
+  height: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.88);
+  transition: width 0.15s ease, height 0.15s ease, border-radius 0.15s ease, background 0.15s ease;
+}
+
+.tp-rail-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.72);
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.tp-rail-dot.is-unreached {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.tp-rail-seg.is-trial-locked {
+  flex: 0 0 18%;
+  background: linear-gradient(90deg, rgba(255, 114, 59, 0.88) 0%, rgba(255, 114, 59, 0.24) 100%);
+  border-radius: 12px;
+}
+
+.tp-rail-more {
+  width: 25px;
+  height: 4px;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+/* Active Red State (scrubbing / paused / holding speed / tree open landscape) */
+.tp-root.is-scrubbing .tp-rail-seg,
+.tp-root.is-paused .tp-rail-seg,
+.tp-root.is-holding-speed .tp-rail-seg,
+.tp-root.is-ending .tp-rail-seg,
+.tp-root.mode-landscape.is-tree-open .tp-rail-seg {
+  height: 6px;
+}
+
+.tp-root.is-scrubbing .tp-rail-seg-fill,
+.tp-root.is-paused .tp-rail-seg-fill,
+.tp-root.is-holding-speed .tp-rail-seg-fill,
+.tp-root.is-ending .tp-rail-seg-fill,
+.tp-root.mode-landscape.is-tree-open .tp-rail-seg-fill {
+  background: #ff2525;
+}
+
+.tp-root.is-scrubbing .tp-rail-thumb,
+.tp-root.is-paused .tp-rail-thumb,
+.tp-root.is-holding-speed .tp-rail-thumb,
+.tp-root.mode-landscape.is-tree-open .tp-rail-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 8px rgba(255, 37, 37, 0.6);
+}
+
+.tp-root.is-scrubbing .tp-rail-dot:not(.is-unreached),
+.tp-root.is-paused .tp-rail-dot:not(.is-unreached),
+.tp-root.is-holding-speed .tp-rail-dot:not(.is-unreached),
+.tp-root.is-ending .tp-rail-dot:not(.is-unreached),
+.tp-root.mode-landscape.is-tree-open .tp-rail-dot:not(.is-unreached) {
+  width: 10px;
+  height: 10px;
+  background: #ff2525;
+  box-shadow: 0 0 0 2px rgba(255, 37, 37, 0.35);
+}
+
+/* ===== 9. EXPANDED BRANCH MODE TIMELINE (Figma 721:84214 & 675:80992 & 721:85875) ===== */
+.tp-expanded-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(26px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  z-index: 40;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(20px);
+  pointer-events: none;
+  transition: opacity 0.24s ease, transform 0.28s var(--tm-ease), bottom 0.28s var(--tm-ease), visibility 0s linear 0.24s;
+}
+
+.tp-root.mode-landscape .tp-expanded-wrap {
+  bottom: max(12px, env(safe-area-inset-bottom, 8px));
+}
+
+/* Shifts upward dynamically above the portrait branch tray (never occluded by 2/3/4/5/6 choices!) */
+.tp-root.mode-portrait.is-branch-tray .tp-expanded-wrap {
+  bottom: var(--tp-tray-offset, 264px);
+}
+
+.tp-root.is-expanded:not(.is-tree-open):not(.is-settings-open) .tp-expanded-wrap {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+  pointer-events: auto;
+  transition: opacity 0.24s ease, transform 0.28s var(--tm-ease), bottom 0.28s var(--tm-ease), visibility 0s linear 0s;
+}
+
+/* Prevent child `pointer-events: auto` (e.g. .tp-clip-needle-hit) from intercepting collapsed rail touches when closed! */
+.tp-root:not(.is-expanded) .tp-expanded-wrap *,
+.tp-root.is-tree-open .tp-expanded-wrap *,
+.tp-root.is-settings-open .tp-expanded-wrap * {
+  pointer-events: none !important;
+}
+
+.tp-expanded-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 8px 18px;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+
+.tp-root.mode-landscape .tp-expanded-strip {
+  padding: 12px max(22px, calc(env(safe-area-inset-right, 0px) + 14px)) 6px max(28px, calc(env(safe-area-inset-left, 0px) + 18px));
+}
+
+/* Floating "剧情还未解锁" edge bubble above expanded timeline (Figma 872:24738 & 1015:16638) */
+.tp-unlock-bubble {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translate(-50%, 6px);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(28, 28, 32, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 60;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.18s ease, transform 0.2s var(--tm-ease);
+}
+
+.tp-unlock-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  transform: translateX(-50%) rotate(45deg);
+  width: 8px;
+  height: 8px;
+  background: rgba(28, 28, 32, 0.94);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.tp-unlock-bubble.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Story segment card (clip / nml) */
+.tp-clip-card {
+  position: relative;
+  width: 88px;
+  height: 52px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: width 0.24s var(--tm-ease), height 0.24s var(--tm-ease), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tp-root.mode-landscape .tp-clip-card:not(.is-current):not(.is-locked-buy):not(.is-skeleton-locked) {
+  width: 110px;
+}
+
+/* Frontier growing card grows live every 100ms with watched progress — no sluggish width lag! */
+.tp-clip-card.is-frontier {
+  transition: height 0.2s var(--tm-ease), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tp-clip-card img.tp-clip-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  opacity: 0.88;
+}
+
+.tp-clip-card .tp-clip-grad {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.86) 25%, rgba(0, 0, 0, 0) 100%);
+  pointer-events: none;
+}
+
+.tp-clip-card .tp-clip-label {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  right: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 3;
+}
+
+/* Active Playing / Scrubbed Segment Card (Figma 721:84230: 161x56, expands slightly when precision-scrubbing per 721:83748) */
+.tp-clip-card.is-current {
+  width: 161px;
+  height: 56px;
+  border: 2px solid #ff3a3a;
+  box-shadow: 0 8px 16px rgba(255, 81, 81, 0.28);
+  overflow: visible;
+  touch-action: none;
+}
+
+.tp-root.is-axis-scrubbing .tp-clip-card.is-current {
+  width: 196px;
+  box-shadow: 0 8px 24px rgba(255, 58, 58, 0.45);
+}
+
+.tp-clip-card.is-current .tp-clip-inner {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.tp-clip-card.is-current .tp-clip-red-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 55%;
+  background: linear-gradient(to left, rgba(255, 58, 58, 0.84) 0%, rgba(255, 58, 58, 0.14) 100%);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Generous 48x76px touch-friendly hit target around the playhead needle — needle aligned pixel-exact with red card border! */
+.tp-clip-needle-hit {
+  position: absolute;
+  top: -14px;
+  left: 55%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 74px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 6px;
+  z-index: 12;
+  cursor: ew-resize;
+  touch-action: none;
+  pointer-events: auto;
+}
+
+.tp-clip-needle {
+  width: 12px;
+  height: 61px;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.tp-root.is-axis-scrubbing .tp-clip-needle {
+  transform: scale(1.12, 1.06);
+  filter: drop-shadow(0 0 8px rgba(255, 58, 58, 0.9));
+}
+
+/* Unlocked Wireframe Skeleton Placeholder when no future watched clips exist to the right */
+.tp-clip-card.is-skeleton-locked {
+  width: 88px;
+  height: 52px;
+  border-radius: 10px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 12.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+  touch-action: pan-x;
+}
+
+.tp-clip-card.is-skeleton-locked.is-fade-1 {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.022);
+  color: rgba(255, 255, 255, 0.24);
+}
+
+.tp-clip-card.is-skeleton-locked.is-fade-2 {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.01);
+  color: rgba(255, 255, 255, 0.12);
+}
+
+.tp-clip-card.is-skeleton-locked.is-shaking {
+  border-color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.72);
+  animation: tmShake 0.36s ease;
+}
+
+/* Locked Buyout Segment Card ("🔒 完整版内容" Figma 721:85998) */
+.tp-clip-card.is-locked-buy {
+  width: 112px;
+  background: linear-gradient(135deg, rgba(255, 114, 59, 0.86), rgba(164, 56, 20, 0.82));
+  border-color: rgba(255, 160, 110, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.tp-clip-card.is-locked-buy img.tp-clip-thumb {
+  position: absolute;
+  inset: 0;
+  opacity: 0.24;
+}
+
+.tp-clip-card.is-locked-buy .tp-locked-buy-inner {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+}
+
+/* Branch Shuffle Icon & Game Hexagon Icon */
+.tp-node-icon {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s var(--tm-ease);
+}
+
+.tp-node-icon img {
+  width: 38px;
+  height: 38px;
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
+.tp-node-icon.is-game img {
+  width: 40.832px;
+  height: 38px;
+}
+
+/* 675:81056 / 675:81588. The artwork includes the shadow below
+   the red ring. Its centre (31,25) must stay on (19,19) in the 38px slot. */
+.tp-node-icon.is-active img {
+  position: absolute;
+  width: 62px;
+  height: 62px;
+  left: -12px;
+  top: -6px;
+  transform-origin: 31px 25px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tp-root.mode-landscape .tp-node-icon.is-active img {
+    animation: tp-branch-up 180ms var(--tm-ease);
+  }
+}
+@keyframes tp-branch-up {
+  from { transform: rotate(90deg); }
+  to { transform: rotate(0); }
+}
+
+.tp-expanded-swipe-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+  padding-bottom: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.68);
+  cursor: pointer;
+}
+
+/* Visible in BOTH Portrait & Landscape expanded mode (Figma 1036:29647 & 1036:29906); hide while scrubbing or branch tray open */
+.tp-root.is-branch-tray .tp-expanded-swipe-hint,
+.tp-root.is-scrubbing .tp-expanded-swipe-hint {
+  display: none;
+}
+
+/* ===== 10. BRANCH CHOICE CARDS (Natural Trigger & Timeline Tray, Portrait & Landscape) ===== */
+.tp-branch-layer {
+  position: absolute;
+  z-index: 44;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.26s var(--tm-ease);
+}
+
+/* Portrait Natural Trigger (Figma 676:22808) */
+.tp-root.mode-portrait .tp-branch-layer.is-natural {
+  left: 17px;
+  right: 17px;
+  bottom: 94px;
+  transform: translateY(14px);
+}
+
+/* Portrait From Timeline Node Tray (Figma 675:80992) */
+.tp-root.mode-portrait .tp-branch-layer.is-tray {
+  left: 6px;
+  right: 6px;
+  bottom: 42px;
+  transform: translateY(14px);
+}
+
+/* Landscape Right-Side Branch Drawer (Figma 675:81547 & 693:26913: vertically centered cleanly between dimmed top-right capsule & bottom timeline) */
+.tp-root.mode-landscape .tp-branch-layer {
+  right: max(26px, calc(env(safe-area-inset-right, 0px) + 18px));
+  top: 47%;
+  bottom: auto;
+  width: 248px;
+  transform: translate(18px, -50%);
+}
+
+.tp-root.mode-landscape.is-expanded .tp-branch-layer {
+  top: 43%;
+}
+
+.tp-root.is-branch-open .tp-branch-layer {
+  opacity: 1;
+  transform: translate(0, 0);
+  pointer-events: auto;
+}
+
+.tp-root.mode-landscape.is-branch-open .tp-branch-layer {
+  opacity: 1;
+  transform: translate(0, -50%);
+  pointer-events: auto;
+}
+
+.tp-branch-prompt {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  margin-bottom: 10px;
+}
+
+.tp-branch-tray-box {
+  position: relative;
+  padding: 14px 11px;
+  border-radius: 16px;
+  background: rgba(14, 8, 8, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px);
+}
+
+.tp-branch-tray-notch {
+  position: absolute;
+  top: -7px;
+  left: 158px;
+  width: 12px;
+  height: 12px;
+  background: rgba(14, 8, 8, 0.82);
+  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  transform: rotate(45deg);
+}
+
+.tp-branch-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 5-6 options portrait -> 2-column compact grid without thumbnails (Figma 675:81265 & 693:26147) */
+.tp-branch-list.is-grid-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Landscape 5-6 options -> fixed scrollable viewport cleanly centered above timeline (Figma 693:26312) */
+.tp-root.mode-landscape .tp-branch-list.is-scroll-220 {
+  max-height: 196px;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+/* Vintage metallic textured choice card (Figma 675:81022) */
+.tp-choice-btn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 54px;
+  padding: 7px 10px;
+  background:
+    linear-gradient(90deg, rgba(255, 0, 0, 0.16) 0%, rgba(255, 0, 0, 0.02) 100%),
+    rgba(12, 5, 5, 0.72);
+  border: 2px solid rgba(196, 152, 146, 0.56);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 215, 205, 0.22),
+    0 4px 14px rgba(0, 0, 0, 0.48);
+  text-align: left;
+  overflow: hidden;
+  transition: transform 0.14s ease, border-color 0.16s ease, background 0.16s ease;
+}
+
+/* Metallic corner & edge accents */
+.tp-choice-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 190, 180, 0.28);
+  pointer-events: none;
+}
+
+.tp-choice-btn:active {
+  transform: scale(0.985);
+}
+
+.tp-choice-btn:hover {
+  border-color: rgba(255, 120, 110, 0.86);
+  background:
+    linear-gradient(90deg, rgba(255, 42, 42, 0.28) 0%, rgba(255, 0, 0, 0.06) 100%),
+    rgba(18, 6, 6, 0.8);
+}
+
+.tp-choice-btn.is-compact {
+  min-height: 46px;
+  padding: 6px 12px;
+}
+
+.tp-choice-btn.is-tall {
+  min-height: 60px;
+}
+
+.tp-choice-thumb {
+  width: 61px;
+  height: 36px;
+  border-radius: 5px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.tp-choice-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
+}
+
+.tp-choice-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: -10px;
+  flex-shrink: 0;
+  z-index: 3;
+}
+
+.tp-badge-cur {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #b4b4b8;
+  white-space: nowrap;
+}
+
+.tp-badge-explored {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px 3px 6px;
+  border-radius: 20px 0 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-right: none;
+  background: linear-gradient(90deg, rgba(255, 58, 58, 0.48), rgba(255, 114, 114, 0.48));
+  color: rgba(255, 255, 255, 0.96);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tp-badge-explored img {
+  width: 16px;
+  height: 16px;
+}
+
+/* Auto-select countdown progress bar along choice bottom edge: drains RIGHT -> LEFT from 100% to 0% (Figma 461:4673) */
+.tp-choice-auto-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3.5px;
+  background: rgba(255, 255, 255, 0.14);
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tp-choice-auto-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  background: linear-gradient(90deg, #ff2525 0%, #ff804a 100%);
+  box-shadow: 0 0 8px rgba(255, 58, 58, 0.85);
+  transform-origin: left center;
+  transform: scaleX(1);
+  will-change: transform;
+}
+
+.tp-tray-up-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+}
+
+.tp-tray-up-cta img {
+  width: 14px;
+  height: 14px;
+  opacity: 0.75;
+}
+
+/* ===== 11. UNIFIED CHAPTERS + STORY TREE DRAWER (Figma 693:24742 & 693:24936 & 801:16633 & 693:29740) ===== */
+.tp-tree-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: clamp(210px, 36cqh, 322px);
+  bottom: 0;
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(150deg, rgba(16, 10, 10, 0.90) 0%, rgba(18, 11, 11, 0.92) 32%, rgba(8, 8, 10, 0.96) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 -10px 30px rgba(0, 0, 0, 0.62);
+  overflow: hidden;
+  z-index: 48;
+  transform: translateY(104%);
+  transition: transform 0.32s var(--tm-ease);
+  display: flex;
+  flex-direction: column;
+}
+
+.tp-root.mode-landscape .tp-tree-drawer {
+  top: clamp(58px, 20%, 88px);
+  border-radius: 20px 20px 0 0;
+}
+
+.tp-root.is-tree-open .tp-tree-drawer {
+  transform: translateY(0);
+}
+
+.tp-tree-ambient {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.tp-tree-header {
+  position: relative;
+  z-index: 6;
+  padding-top: 6px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.94) 70%, rgba(0, 0, 0, 0) 100%);
+  padding-bottom: 12px;
+}
+
+.tp-drawer-handle-zone {
+  width: 100%;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+}
+
+.tp-drawer-handle {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Horizontal scrollable Chapter Cards (extra 4px vertical padding so 3-layer red glow halo never clips) */
+.tp-chapter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px;
+  overflow-x: auto;
+}
+
+.tp-root.mode-landscape .tp-chapter-tabs {
+  padding: 5px max(24px, calc(env(safe-area-inset-left, 0px) + 14px)) 5px;
+}
+
+.tp-root.mode-landscape .tp-tree-header {
+  padding-top: 5px;
+  padding-bottom: 8px;
+}
+
+/* Liquid-Glass Chapter Card (Figma 693:26084: 100x45, rounded-[6px], specular multi-rim inset glass) */
+.tp-chapter-card {
+  position: relative;
+  width: 90px;
+  height: 45px;
+  border-radius: 6px;
+  border: 0.75px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow:
+    0 2px 5px rgba(0, 0, 0, 0.32),
+    inset 0 0 0.85px 0 rgba(0, 0, 0, 0.80),
+    inset -2.5px 2.5px 0.5px -2.5px rgba(255, 255, 255, 0.55),
+    inset 2.5px -2.5px 0.5px -2.5px rgba(255, 255, 255, 0.55),
+    inset -0.85px 0.85px 0.5px -0.4px rgba(255, 255, 255, 0.88),
+    inset 0.85px -0.85px 0.5px -0.4px rgba(255, 255, 255, 0.88);
+  opacity: 0.78;
+  overflow: hidden;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease, transform 0.15s ease;
+}
+
+/* Subtle diagonal glass sheen + dark bottom contrast wash */
+.tp-chapter-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.18) 0%, rgba(0, 0, 0, 0.52) 100%);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.tp-chapter-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0.05) 100%);
+  box-shadow: inset 0 0.75px 0 rgba(255, 255, 255, 0.26);
+  z-index: 5;
+  pointer-events: none;
+}
+
+.tp-chapter-card.is-shaking {
+  animation: tmShake 0.36s ease;
+}
+
+.tp-root.mode-landscape .tp-chapter-card {
+  width: 100px;
+  height: 45px;
+}
+
+@media (max-height: 360px) {
+  .tp-root.mode-landscape .tp-chapter-card {
+    width: 90px;
+    height: 38px;
+  }
+  .tp-root.mode-landscape .tp-ch-title {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .tp-root.mode-landscape .tp-back-current {
+    top: 64px;
+    height: 28px;
+    font-size: 12px;
+  }
+}
+
+/* Viewport-Active Chapter (Figma 760:11007 & 1125:39374: "红色边缘为视角中的章节段落" — 3-layer red glowing border + red progress fill) */
+.tp-chapter-card.is-selected {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid #ff0000;
+  box-shadow:
+    0 0 0 1px rgba(242, 100, 100, 0.62),
+    0 0 0 2.5px rgba(242, 100, 100, 0.22),
+    0 2px 12px rgba(241, 26, 33, 0.38),
+    inset 0 0 0.85px 0 rgba(0, 0, 0, 0.65),
+    inset -2.2px 2.2px 0.5px -2.2px rgba(255, 255, 255, 0.55),
+    inset 2.2px -2.2px 0.5px -2.2px rgba(255, 255, 255, 0.55),
+    inset -0.85px 0.85px 0.5px -0.4px rgba(255, 255, 255, 0.90),
+    inset 0.85px -0.85px 0.5px -0.4px rgba(255, 255, 255, 0.90);
+}
+
+.tp-chapter-card.is-locked {
+  background: rgba(14, 14, 18, 0.44);
+  opacity: 0.76;
+}
+
+.tp-chapter-card img.tp-ch-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.24;
+  z-index: 0;
+}
+
+.tp-chapter-card.is-selected img.tp-ch-bg {
+  opacity: 0.88;
+}
+
+.tp-chapter-card.is-locked img.tp-ch-bg {
+  opacity: 0.12;
+  filter: blur(2.5px);
+}
+
+.tp-ch-title {
+  position: relative;
+  z-index: 3;
+  margin-top: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #a6a6a6;
+  text-align: center;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.78);
+  padding: 0 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tp-chapter-card.is-selected .tp-ch-title {
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.88);
+}
+
+.tp-chapter-card.is-locked .tp-ch-title {
+  margin-top: 13px;
+  color: #a6a6a6;
+  opacity: 0.45;
+  filter: blur(1.2px);
+}
+
+.tp-ch-lock {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 20px;
+  height: 20px;
+  z-index: 4;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
+}
+
+.tp-ch-eq {
+  position: absolute;
+  right: 5px;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  z-index: 4;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+
+/* Chapter Exploration Progress Bar (Figma 693:29407 & 693:26084: 4px tall, white unselected / #f11a21 red selected) */
+.tp-ch-prog {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.30);
+  overflow: hidden;
+  z-index: 3;
+}
+
+.tp-chapter-card.is-selected .tp-ch-prog {
+  background: rgba(255, 255, 255, 0.36);
+}
+
+.tp-ch-prog-fill {
+  height: 100%;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.tp-chapter-card.is-selected .tp-ch-prog-fill {
+  background: #f11a21;
+  box-shadow: 0 0 6px rgba(241, 26, 33, 0.72);
+}
+
+/* Floating Frosted-Glass "回到当前" button (Figma 801:16633 & 693:24742) */
+.tp-back-current {
+  position: absolute;
+  right: 12px;
+  top: 86px;
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tp-root.mode-landscape .tp-back-current {
+  right: max(18px, calc(env(safe-area-inset-right, 0px) + 12px));
+  top: 74px;
+}
+
+.tp-back-current img {
+  width: 16px;
+  height: 16px;
+}
+
+/* Story Tree Scrollable Viewport */
+.tp-tree-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  z-index: 4;
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+.tp-tree-canvas {
+  position: relative;
+  margin: 0 auto;
+}
+
+.tp-tree-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Chapter Section Divider inside Story Tree */
+.tp-tree-chap-banner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.tp-tree-chap-num {
+  padding: 4px 28px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
+  background: radial-gradient(ellipse 68% 75% at 50% 50%, rgba(185, 28, 28, 0.56) 0%, rgba(185, 28, 28, 0) 100%);
+  white-space: nowrap;
+}
+
+.tp-tree-chap-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.62);
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
+/* Story Tree Node Card — Exact Figma 693:26065 Glassmorphism & Borders (Portrait 76x72, Landscape 116x66) */
+.tp-tree-node {
+  position: absolute;
+  width: var(--tp-pcard-w, 76px);
+  height: 72px;
+  border-radius: 10px;
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  background: rgba(186, 53, 53, 0.10);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.34),
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  z-index: 3;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.tp-root.mode-landscape .tp-tree-node {
+  width: var(--tp-lcard-w, 116px);
+  height: var(--tp-lcard-h, 66px);
+}
+
+.tp-tree-node:active {
+  transform: scale(0.96);
+}
+
+.tp-tree-node.is-playing {
+  border: 2px solid #ff0000;
+  background: rgba(186, 53, 53, 0.14);
+  box-shadow:
+    0 0 14px rgba(255, 26, 33, 0.48),
+    0 0 0 1px rgba(255, 68, 68, 0.24),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.26);
+}
+
+.tp-tree-node.is-locked {
+  background: linear-gradient(152deg, rgba(186, 53, 53, 0.25) 9%, rgba(0, 0, 0, 0.25) 93%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 0.5px 0 rgba(255, 255, 255, 0.18),
+    0 4px 12px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.tp-tree-node.is-shaking {
+  animation: tmShake 0.36s ease;
+}
+
+.tp-tn-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.70;
+}
+
+.tp-tree-node.is-playing .tp-tn-img {
+  opacity: 1;
+}
+
+/* Frosted Glass Top Status Header Bar with crisp hairline divider (Figma 693:26029 & 693:26038) */
+.tp-tn-head {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 100%);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.64);
+  z-index: 2;
+}
+
+.tp-tree-node.is-playing .tp-tn-head {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.20) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45);
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.tp-tn-head img {
+  width: 11px;
+  height: 11px;
+}
+
+.tp-tn-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 28px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.84) 30%, rgba(0, 0, 0, 0) 100%);
+  text-align: center;
+  line-height: 32px;
+  padding: 0 4px 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 2;
+}
+
+.tp-tree-node.is-playing .tp-tn-foot {
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.82);
+}
+
+.tp-tn-lock-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.tp-tn-lock-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.60);
+}
+
+/* Landscape Multi-Branch Overflow Indicator ("⌄ 还有 1 项" / "⌃ 还有 1 项" Figma 801:16633 & 801:17017)
+ * Frosted glass pill, rigid width:max-content + nowrap so it NEVER wraps or deforms near screen edges! */
+.tp-tree-more-pill {
+  position: absolute;
+  z-index: 15;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  width: max-content;
+  padding: 0 10px;
+  border-radius: 20px;
+  background: rgba(28, 28, 34, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.26), 0 4px 12px rgba(0, 0, 0, 0.52);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.tp-tree-more-pill.is-show {
+  display: inline-flex;
+}
+
+.tp-tree-more-pill.is-bottom {
+  bottom: 8px;
+  left: 58%;
+  transform: translateX(-50%);
+}
+
+.tp-tree-more-pill.is-top {
+  top: 86px;
+  left: 58%;
+  transform: translateX(-50%);
+}
+
+@media (max-height: 360px) {
+  .tp-tree-more-pill.is-top {
+    top: 78px;
+  }
+}
+
+/* ===== 12. PLAYBACK SETTINGS DRAWER — PORTRAIT BOTTOM & LANDSCAPE RIGHT (Figma 796:16158 & 693:24318) ===== */
+.tp-settings-drawer {
+  position: absolute;
+  z-index: 52;
+  transition: transform 0.3s var(--tm-ease), opacity 0.25s ease;
+}
+
+/* Portrait bottom sheet (Figma 796:16158: bottom-anchored #232323, radius 16px, extends cleanly into bottom safe area) */
+.tp-root.mode-portrait .tp-settings-drawer {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: auto;
+  min-height: calc(336px + env(safe-area-inset-bottom, 0px));
+  background: #232323;
+  border-radius: 16px 16px 0 0;
+  padding: 8px 18px max(24px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  transform: translateY(105%);
+}
+
+.tp-root.mode-portrait.is-settings-open .tp-settings-drawer {
+  transform: translateY(0);
+}
+
+/* Landscape right panel (Figma 693:24318 — fully hidden & zero edge-peeking on notch phones when closed!) */
+.tp-root.mode-landscape .tp-settings-drawer {
+  right: max(26px, calc(env(safe-area-inset-right, 0px) + 18px));
+  top: 16px;
+  bottom: 16px;
+  width: 296px;
+  background: transparent;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(calc(100% + 120px));
+}
+
+.tp-root.mode-landscape.is-settings-open .tp-settings-drawer {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.tp-set-handle {
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: #555557;
+  margin: 0 auto 14px;
+}
+
+.tp-root.mode-landscape .tp-set-handle {
+  display: none;
+}
+
+.tp-set-card {
+  background: #303031;
+  border-radius: 12px;
+  padding: 12px 15px;
+  margin-bottom: 12px;
+}
+
+.tp-root.mode-landscape .tp-set-card {
+  background: rgba(42, 42, 45, 0.86);
+  backdrop-filter: blur(14px);
+  margin-bottom: 0;
+  padding: 10px 14px;
+}
+
+.tp-set-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.tp-set-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #f9f9fa;
+}
+
+.tp-set-label img {
+  width: 20px;
+  height: 20px;
+}
+
+.tp-set-val-orange {
+  font-size: 16px;
+  font-weight: 800;
+  color: #ff804a;
+}
+
+/* 6-Stop Speed Slider */
+.tp-speed-slider {
+  position: relative;
+  padding: 10px 6px 26px;
+}
+
+.tp-speed-track {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: #69696d;
+  width: 100%;
+}
+
+.tp-speed-stops {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.tp-speed-stop {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.tp-speed-stop::before {
+  content: '';
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 50%;
+  background: #a3a3a7;
+  transition: all 0.16s ease;
+}
+
+.tp-speed-stop.is-active::before {
+  width: 18px;
+  height: 18px;
+  background: #ff804a;
+  box-shadow: inset 0 0 0 4.5px #ff804a;
+}
+
+.tp-speed-stop.is-active::after {
+  content: '';
+  position: absolute;
+  width: 8.5px;
+  height: 8.5px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.tp-speed-stop-lbl {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+  font-weight: 500;
+  color: #dadadd;
+  white-space: nowrap;
+}
+
+.tp-speed-stop.is-active .tp-speed-stop-lbl {
+  color: #ff804a;
+  font-weight: 800;
+}
+
+/* Quality Segmented Selector */
+.tp-set-row-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+}
+
+.tp-qual-seg {
+  display: flex;
+  align-items: center;
+  background: #414143;
+  border-radius: 7px;
+  padding: 3px;
+  width: 236px;
+}
+
+.tp-root.mode-landscape .tp-qual-seg {
+  width: 100%;
+  margin-top: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.tp-qual-btn {
+  position: relative;
+  flex: 1;
+  height: 28px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #dadadd;
+  transition: all 0.16s ease;
+}
+
+/* Figma 693:24318: Vertical dividers between landscape quality options */
+.tp-root.mode-landscape .tp-qual-btn + .tp-qual-btn::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.tp-qual-btn.is-active {
+  background: #626264;
+  color: #fff;
+  font-weight: 800;
+}
+
+.tp-root.mode-landscape .tp-qual-btn.is-active {
+  background: transparent;
+  color: #ff804a;
+}
+
+/* Auto-Select Branch Switch (Figma #ff7237 38x22) */
+.tp-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 11px;
+  background: #555559;
+  transition: background 0.2s ease;
+  flex-shrink: 0;
+}
+
+.tp-switch.is-on {
+  background: #ff7237;
+}
+
+.tp-switch::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s var(--tm-ease);
+}
+
+.tp-switch.is-on::after {
+  transform: translateX(16px);
+}
+
+/* Feedback Card ("不感兴趣 | 举报") */
+.tp-set-feedback {
+  display: flex;
+  align-items: center;
+  height: 52px;
+  background: #303031;
+  border-radius: 12px;
+}
+
+.tp-root.mode-landscape .tp-set-feedback {
+  background: rgba(42, 42, 45, 0.86);
+  backdrop-filter: blur(14px);
+  height: 44px;
+}
+
+.tp-fb-btn {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #eeeeef;
+}
+
+.tp-fb-btn img {
+  width: 20px;
+  height: 20px;
+}
+
+.tp-fb-div {
+  width: 1px;
+  height: 18px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* ===== 13. FIRST-TIME 4-STEP ONBOARDING GUIDE (Figma 872:23624..23774) ===== */
+.tp-guide-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.86);
+  backdrop-filter: blur(4px);
+  z-index: 80;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  cursor: pointer;
+}
+
+.tp-guide-overlay.is-open {
+  display: flex;
+}
+
+.tp-guide-spotlight {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.03) 70%, transparent 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 60px rgba(255, 255, 255, 0.08);
+  margin-bottom: 36px;
+}
+
+.tp-guide-spotlight.is-circle {
+  width: 156px;
+  height: 156px;
+}
+
+.tp-guide-spotlight.is-wide {
+  width: 348px;
+  height: 224px;
+  border-radius: 112px;
+  padding: 20px 24px;
+}
+
+.tp-root.mode-landscape .tp-guide-spotlight.is-wide {
+  width: 380px;
+  height: 168px;
+  margin-bottom: 16px;
+}
+
+.tp-root.mode-landscape .tp-guide-spotlight.is-circle {
+  width: 112px;
+  height: 112px;
+  margin-bottom: 16px;
+}
+
+.tp-guide-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #fff;
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.tp-guide-title span {
+  color: #ff6a2b;
+  margin-left: 4px;
+}
+
+.tp-guide-sub {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.56);
+  text-align: center;
+}
+
+.tp-guide-continue {
+  position: absolute;
+  bottom: 46px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.tp-root.mode-landscape .tp-guide-continue {
+  bottom: 20px;
+}
+
+/* ===== 14. ENDING / POST-SHOW RECOMMENDATION OVERLAY (Figma Frame 1739336305: 727:8226, 727:9008 <-> 727:9185) ===== */
+.tp-ending-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.50) 0%, rgba(0, 0, 0, 0.64) 48%, rgba(0, 0, 0, 0.88) 100%);
+  z-index: 42;
+  display: none;
+  flex-direction: column;
+  padding: 96px 20px 84px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+/* Deeper dark gradient backdrop fades in cleanly when landscape recommendation grid is scrolled up (Figma 727:9185) */
+.tp-ending-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.88) 34%, rgba(0, 0, 0, 0.97) 100%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition: opacity 0.28s ease;
+}
+
+.tp-ending-overlay.is-scrolled::before {
+  opacity: 1;
+}
+
+.tp-ending-overlay > * {
+  position: relative;
+  z-index: 2;
+}
+
+/* Landscape Ending uses a fixed flex shell so sticky header + collapsible actions + scrollable 4-col grid never flicker! */
+.tp-root.mode-landscape .tp-ending-overlay {
+  padding: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.42) 0%, rgba(0, 0, 0, 0.56) 46%, rgba(0, 0, 0, 0.80) 100%);
+}
+
+.tp-root.mode-landscape.is-ending .tp-top-right {
+  top: 22px;
+}
+
+.tp-end-sticky-head {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(22px, 5.8cqh, 28px) max(42px, calc(env(safe-area-inset-right, 0px) + 18px)) 12px max(42px, calc(env(safe-area-inset-left, 0px) + 18px));
+}
+
+.tp-end-sticky-head .tp-end-title {
+  margin-bottom: 0;
+  font-size: 22px;
+  line-height: 30px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+}
+
+/* Figma 727:9008 & 727:9185: Studio follow pill stays pinned level with top-right capsule at y=22px */
+.tp-root.mode-landscape .tp-end-studio {
+  position: absolute;
+  top: 22px;
+  right: calc(max(24px, calc(env(safe-area-inset-right, 0px) + 16px)) + 95px);
+  height: 38px;
+  padding: 3px 16px 3px 4px;
+  margin-bottom: 0;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(0, 0, 0, 0.36);
+  z-index: 46;
+}
+
+.tp-root.mode-landscape .tp-end-studio-plus {
+  width: 30px;
+  height: 30px;
+}
+
+/* Collapsible block (点赞/收藏/评论/分享 + 猜您喜欢) — collapses smoothly when scrolling up (Frame 1739336305) */
+.tp-end-collapsible {
+  flex-shrink: 0;
+  padding: clamp(4px, 1.4cqh, 8px) max(42px, calc(env(safe-area-inset-right, 0px) + 18px)) 0 max(42px, calc(env(safe-area-inset-left, 0px) + 18px));
+  max-height: 158px;
+  opacity: 1;
+  transform: translateY(0);
+  overflow: hidden;
+  transition: max-height 0.3s var(--tm-ease), opacity 0.22s ease, transform 0.28s var(--tm-ease), padding-top 0.3s var(--tm-ease);
+}
+
+.tp-ending-overlay.is-scrolled .tp-end-collapsible {
+  max-height: 0;
+  opacity: 0;
+  padding-top: 0;
+  transform: translateY(-16px);
+  pointer-events: none;
+}
+
+.tp-root.mode-landscape .tp-end-actions {
+  margin-bottom: clamp(14px, 4.4cqh, 22px);
+  gap: 16px;
+}
+
+.tp-end-rec-heading {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 20px;
+  color: rgba(255, 255, 255, 0.88);
+  margin-bottom: 10px;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.72);
+}
+
+.tp-end-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: 2px max(42px, calc(env(safe-area-inset-right, 0px) + 18px)) 28px max(42px, calc(env(safe-area-inset-left, 0px) + 18px));
+  transition: padding-top 0.28s var(--tm-ease);
+}
+
+.tp-ending-overlay.is-scrolled .tp-end-scroll {
+  padding-top: 4px;
+}
+
+.tp-root.is-ending .tp-ending-overlay {
+  display: flex;
+}
+
+.tp-end-studio {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 3px 16px 3px 4px;
+  border-radius: 40px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  width: fit-content;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.tp-end-studio-plus {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.tp-end-studio.is-followed .tp-end-studio-plus {
+  background: #ff3a3a;
+  font-size: 12px;
+}
+
+.tp-end-title {
+  font-size: 24px;
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+
+.tp-end-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+  transition: opacity 0.25s ease, max-height 0.25s ease;
+}
+
+.tp-end-act-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.74);
+}
+
+.tp-end-act-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.24), 0 3px 10px rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.18s ease;
+}
+
+.tp-root.mode-landscape .tp-end-act-circle {
+  width: 38px;
+  height: 38px;
+}
+
+.tp-end-act-btn.is-active .tp-end-act-circle {
+  background: rgba(255, 58, 58, 0.35);
+  border-color: #ff3a3a;
+}
+
+.tp-end-act-circle img {
+  width: 19px;
+  height: 19px;
+}
+
+.tp-end-rec-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.tp-root.mode-landscape .tp-end-rec-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px 14px;
+}
+
+.tp-end-rec-card {
+  position: relative;
+  height: 112px;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 0.5px 0 rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.18s ease;
+}
+
+.tp-end-rec-card:active {
+  transform: scale(0.97);
+}
+
+.tp-root.mode-landscape .tp-end-rec-card {
+  height: clamp(102px, 26.5cqh, 118px);
+}
+
+.tp-end-rec-card img.tp-rec-bg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.tp-end-rec-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.44) 0%, rgba(0, 0, 0, 0) 42%, rgba(0, 0, 0, 0.86) 100%);
+  pointer-events: none;
+}
+
+.tp-rec-studio {
+  position: absolute;
+  top: 7px;
+  left: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.94);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  max-width: calc(100% - 16px);
+}
+
+.tp-rec-studio img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  flex-shrink: 0;
+}
+
+.tp-rec-studio span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tp-rec-title {
+  position: absolute;
+  left: 9px;
+  right: 8px;
+  bottom: 7px;
+  z-index: 2;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.88);
+}
+
+/* ===== 15. INTERACTIVE QTE / GAME NODE OVERLAY (互动影游专属) ===== */
+.tp-qte-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.56);
+  z-index: 58;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.tp-root.is-qte-open .tp-qte-overlay {
+  display: flex;
+}
+
+.tp-qte-ring {
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  border: 4px solid #ff3a3a;
+  background: radial-gradient(circle, rgba(255, 58, 58, 0.42), rgba(15, 4, 4, 0.85));
+  box-shadow: 0 0 36px rgba(255, 58, 58, 0.65);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  animation: tmPulse 0.85s ease infinite;
+  cursor: pointer;
+}
+
+.tp-qte-ring:active {
+  transform: scale(0.92);
+}
+
+.tp-qte-count {
+  font-size: 28px;
+  font-weight: 800;
+  color: #fff;
+}
+
+.tp-qte-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* ===== 16. WEAK NETWORK / LOAD ERROR OVERLAY (Figma 872:24491) ===== */
+.tp-error-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.66);
+  backdrop-filter: blur(4px);
+  z-index: 65;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.tp-root.is-error .tp-error-overlay {
+  display: flex;
+}
+
+.tp-error-text {
+  font-size: 17px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.tp-retry-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 40px;
+  background: #ff682b;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(255, 104, 43, 0.45);
+}
+
+.tp-retry-btn img {
+  width: 16px;
+  height: 16px;
+}
+
+/* ===== 17. BUYOUT & IN-APP SHOP MODAL (Figma 723:21317 & 839:12138) ===== */
+.tp-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(8px);
+  z-index: 72;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.tp-root.mode-landscape .tp-modal-backdrop {
+  align-items: center;
+}
+
+.tp-modal-backdrop.is-open {
+  display: flex;
+}
+
+.tp-buyout-sheet {
+  width: 100%;
+  background: linear-gradient(180deg, rgba(32, 30, 34, 0.96), rgba(18, 17, 20, 0.98));
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 24px 24px 0 0;
+  padding: 12px 18px 34px;
+}
+
+.tp-root.mode-landscape .tp-buyout-sheet {
+  width: 368px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 18px 20px 20px;
+}
+
+.tp-buyout-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.tp-buyout-title {
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.tp-buyout-close {
+  position: absolute;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tp-buyout-close img {
+  width: 14px;
+  height: 14px;
+}
+
+.tp-buyout-card {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+.tp-buyout-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tp-buyout-coin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.tp-buyout-coin img {
+  width: 18px;
+  height: 18px;
+}
+
+.tp-buyout-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tp-buyout-cta {
+  height: 48px;
+  padding: 0 32px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ff3a3a, #be1717);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(255, 58, 58, 0.35);
+}
