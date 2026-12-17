@@ -239,7 +239,11 @@
     triggerBranchPreview(count = 3, source = 'timeline') {
       this._clearTransientOverlays();
       this.state.branchCountOverride = count;
-      const bId = this.episode.orientation === 'landscape' ? 'lb_entry' : 'b_window';
+      const preferredId = this.episode.orientation === 'landscape' ? 'lb_entry' : 'b_window';
+      const bId = this.episode.nodes[preferredId]
+        ? preferredId
+        : Object.keys(this.episode.nodes).find(k => this.episode.nodes[k]?.type === 'branch');
+      if (!bId) return;
       if (source === 'timeline') {
         this.state.expanded = true;
         this._openBranch(bId, 'timeline', this.state.mode === 'portrait' ? 168 : 260);
@@ -284,7 +288,10 @@
         this.setMode('landscape');
       }
       this._clearTransientOverlays();
-      this._openQTE('lg_qte');
+      const qId = this.episode.nodes.lg_qte
+        ? 'lg_qte'
+        : Object.keys(this.episode.nodes).find(k => this.episode.nodes[k]?.type === 'game');
+      if (qId) this._openQTE(qId);
     }
 
     triggerEnding() {
@@ -1097,6 +1104,7 @@
       // Swipe UP anywhere on expandedWrap (including bottom hint) opens Chapters & Story Tree
       let wrapSwipe = null;
       this.el.expandedWrap.addEventListener('pointerdown', (e) => {
+        if (!this.state.expanded || this.state.treeOpen || this.state.settingsOpen) return;
         if (e.target.closest('[data-needle-hit]') || e.target.closest('.tp-clip-card.is-current')) return;
         const pt = this._eventToLocal(e);
         wrapSwipe = { id: e.pointerId, startX: pt.x, startY: pt.y, lastX: pt.x, scrollStart: strip.scrollLeft, isManualPan: this._isRotated90() };
@@ -1125,6 +1133,7 @@
 
       // Direct Needle & Active Card Scrubbing (captured on strip so live segment switching NEVER loses capture!)
       strip.addEventListener('pointerdown', (e) => {
+        if (!this.state.expanded || this.state.treeOpen || this.state.settingsOpen) return;
         const needleHit = e.target.closest('[data-needle-hit]');
         const activeCard = e.target.closest('.tp-clip-card.is-current');
         if (!needleHit && !activeCard) return;
@@ -2351,11 +2360,22 @@
 
     /* ========== UNIFIED CHAPTERS & STORY TREE (Portrait Vertical & Landscape Horizontal + H-V-H Rules!) ========== */
     _scrollActiveChapterTabIntoView(smooth = true) {
-      const activeTab = this.el.chapterTabs?.querySelector('.tp-chapter-card.is-selected');
-      if (activeTab && typeof activeTab.scrollIntoView === 'function') {
-        try {
-          activeTab.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'nearest', block: 'nearest' });
-        } catch (_) {}
+      const container = this.el.chapterTabs;
+      const activeTab = container?.querySelector('.tp-chapter-card.is-selected');
+      if (!container || !activeTab) return;
+      const pad = 16;
+      const tabLeft = activeTab.offsetLeft;
+      const tabRight = tabLeft + activeTab.offsetWidth;
+      const viewLeft = container.scrollLeft;
+      const viewRight = viewLeft + container.clientWidth;
+      let nextLeft = viewLeft;
+      if (tabLeft - pad < viewLeft) {
+        nextLeft = Math.max(0, tabLeft - pad);
+      } else if (tabRight + pad > viewRight) {
+        nextLeft = Math.min(Math.max(0, container.scrollWidth - container.clientWidth), tabRight + pad - container.clientWidth);
+      }
+      if (Math.abs(nextLeft - viewLeft) > 1) {
+        container.scrollTo({ left: nextLeft, behavior: smooth ? 'smooth' : 'auto' });
       }
     }
 

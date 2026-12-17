@@ -9,7 +9,8 @@
   <link rel="manifest" href="manifest.json" />
   <title>天马互动剧场 · 1217 播放器独立 Demo（剧情轴 / 章节 / 剧情树）</title>
   <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/player.css" />
+  <link rel="stylesheet" href="css/player.css?v=5" />
+  <link rel="stylesheet" href="css/axis-v2.css?v=5" />
 </head>
 <body>
   <div class="tm-workspace">
@@ -39,6 +40,7 @@
       <button type="button" class="tm-dock-btn" id="btnGuide">新手引导</button>
       <button type="button" class="tm-dock-btn" id="btnError">弱网失败</button>
       <button type="button" class="tm-dock-btn" id="btnEnding">完结推荐</button>
+      <button type="button" class="tm-dock-btn" id="btnToggleHud">状态标:关</button>
       <button type="button" class="tm-dock-btn" id="btnFullscreen">真机全屏</button>
     </div>
 
@@ -69,15 +71,16 @@
       轻点画面 <b>暂停/续播</b> ·
       左侧/右侧上下滑 <b>调亮度/音量</b> ·
       两侧长按 <b>2.0×倍速</b>（竖屏上滑锁速/下滑反悔）·
-      拖底条 <b>帧预览（防越界）</b> ·
+      长按/拖底条 <b>200ms原地缩放全览</b>（停顿0.6s局部精调 · 快滑退回 · 靠近分支磁吸）·
       轻点底条 <b>展开剧情轴</b> ·
       剧情轴上滑 <b>章节与剧情树</b>（点章节仅定位不切播，点待解锁摇晃提示）
     </div>
   </div>
 
   <script src="js/assets.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/player.js"></script>
+  <script src="js/data.js?v=5"></script>
+  <script src="js/player.js?v=5"></script>
+  <script src="js/axis-v2.js?v=5"></script>
   <script>
     (function () {
       const phone = document.getElementById('tmPhone');
@@ -205,15 +208,19 @@
       if (urlParams.get('mode') === 'landscape' && isRealMobile() && window.innerHeight > window.innerWidth) {
         manualLandscapeLock = true;
       }
-      const initEp = initMode === 'landscape' ? window.TM_DATA.LANDSCAPE_EPISODE : window.TM_DATA.PORTRAIT_EPISODE;
+      const baseInitEp = initMode === 'landscape' ? window.TM_DATA.LANDSCAPE_EPISODE : window.TM_DATA.PORTRAIT_EPISODE;
+      const initEp = window.TM_BUILD_EXTENDED_EPISODE(baseInitEp, 14);
       phone.classList.toggle('is-landscape', initMode === 'landscape');
       document.getElementById('btnPortrait').classList.toggle('is-active', initMode === 'portrait');
       document.getElementById('btnLandscape').classList.toggle('is-active', initMode === 'landscape');
 
-      player = new window.TianmaPlayer1217(mount, {
+      player = new window.TianmaPlayerAxisV2(mount, {
         episode: initEp,
         trialMode: false,
         showGuideOnStart: false,
+        showHud: false,
+        useExtendedEpisode: true,
+        extendedCount: 14,
         onOrientationChange: (mode) => {
           phone.classList.toggle('is-landscape', mode === 'landscape');
           document.getElementById('btnPortrait').classList.toggle('is-active', mode === 'portrait');
@@ -228,6 +235,10 @@
           player.showToast('已自动保存进度');
         }
       });
+      player.state.furthestPathIndex = 13;
+      player.state.furthestTimeInLast = 62;
+      player.state.currentTime = 62;
+      player._renderAll();
       window.__tmPlayer = player;
       syncMobileLayout(false);
 
@@ -297,6 +308,13 @@
       byId('btnGuide').addEventListener('click', () => player.openOnboarding());
       byId('btnError').addEventListener('click', () => player.triggerWeakNetwork());
       byId('btnEnding').addEventListener('click', () => player.triggerEnding());
+      let hudOn = false;
+      byId('btnToggleHud').addEventListener('click', () => {
+        hudOn = !hudOn;
+        byId('btnToggleHud').classList.toggle('is-active', hudOn);
+        byId('btnToggleHud').textContent = hudOn ? '状态标:开' : '状态标:关';
+        player.setAv2HudVisible(hudOn);
+      });
       byId('btnFullscreen').addEventListener('click', () => {
         const el = document.documentElement;
         if (document.fullscreenElement || document.webkitFullscreenElement) {

@@ -291,7 +291,7 @@
           { t: 30, text: '“把档案交出来，我们可以把这一切都当作从未发生。”' },
           { t: 40, text: '你攥紧怀里的硬盘，必须在直升机掠过前做出最后抉择。' }
         ],
-        nextBranch: 'b_final'
+        next: 'p_escape_good'
       },
       p_tunnel: {
         id: 'p_tunnel', chapter: 'ch4', row: 0, col: 0.6,
@@ -305,7 +305,7 @@
           { t: 30, text: '你扑向拉杆的一刻，身后追兵的手电光已经锁定了你的背影。' },
           { t: 38, text: '拉下总闸还是登车撤离，只在一念之间。' }
         ],
-        nextBranch: 'b_final'
+        next: 'p_escape_alt'
       },
       b_final: {
         id: 'b_final', type: 'branch', chapter: 'ch4',

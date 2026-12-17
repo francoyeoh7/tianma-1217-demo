@@ -1,0 +1,452 @@
+/* ==========================================================================
+ * Tianma Interactive Theater — Story Rail V2 (Zoomable / Live-Extending Axis)
+ * Spec: 1. Normal live-extend (75-80% frontier + left fade mask)
+ *       2. Long-press overview (200ms smooth zoom, min-width 14pt/20pt)
+ *       3. Dwell 500ms detail-expand (max 80-90% width, Δx fine scrub, >=300pt/s return)
+ *       4. Boundary block & ±6-8pt magnetic branch snap
+ *       5. Cancel rollback, landscape dim backdrop, degraded fallback
+ * ========================================================================== */
+
+/* 44pt vertical touch target, >=20-24pt horizontal safe margins matching original rail flush alignment (Spec 2 & 5) */
+.tp-root.av2-enabled .tp-rail-wrap {
+  left: max(20px, calc(env(safe-area-inset-left, 0px) + 16px));
+  right: max(20px, calc(env(safe-area-inset-right, 0px) + 16px));
+  height: 44px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.tp-root.av2-enabled.mode-landscape .tp-rail-wrap {
+  left: max(24px, calc(env(safe-area-inset-left, 0px) + 20px));
+  right: max(24px, calc(env(safe-area-inset-right, 0px) + 20px));
+}
+
+.tp-root.av2-enabled .tp-rail-track {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow: visible;
+}
+
+/* Landscape scrub preview dims background & fades out bottom subtitles (Spec 5) */
+.tp-root.av2-enabled.mode-landscape.is-scrubbing .tp-video-stage {
+  filter: brightness(0.46) !important;
+  transition: filter 0.2s ease;
+}
+
+.tp-root.av2-enabled.mode-landscape.is-scrubbing .tp-subtitle,
+.tp-root.av2-enabled.is-scrubbing .tp-subtitle {
+  opacity: 0 !important;
+  transition: opacity 0.16s ease;
+}
+
+.tp-root.av2-enabled.mode-landscape .tp-video-stage {
+  transition: filter 0.22s ease;
+}
+
+/* Outer V2 Rail container */
+.av2-rail-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+/* Clipping viewport for segments & nodes */
+.av2-viewport {
+  position: relative;
+  flex: 1 1 0%;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+/* Soft left fade mask when earlier segments extend past left viewport (Spec 1) */
+.av2-viewport.has-left-fade {
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 28px, #000 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 28px, #000 100%);
+}
+
+.av2-viewport.has-left-fade.has-right-fade {
+  -webkit-mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 24px, #000 calc(100% - 24px), rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, #000 24px, #000 calc(100% - 24px), rgba(0, 0, 0, 0) 100%);
+}
+
+.av2-viewport.has-right-fade:not(.has-left-fade) {
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 24px), rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 calc(100% - 24px), rgba(0, 0, 0, 0) 100%);
+}
+
+/* Inner sliding content strip */
+.av2-inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 100%;
+  flex-shrink: 0;
+  will-change: transform;
+}
+
+/* Smooth 200ms easing only during mode transitions (normal <-> overview <-> detail) */
+.av2-rail-root.is-animating .av2-inner {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av2-rail-root.is-animating .av2-seg {
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), height 180ms ease, background 160ms ease, opacity 180ms ease;
+}
+
+.av2-rail-root.is-animating .av2-seg-fill {
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1), background 160ms ease;
+}
+
+.av2-rail-root.is-animating .av2-thumb {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), width 160ms ease, height 160ms ease, background 160ms ease, box-shadow 160ms ease;
+}
+
+.av2-rail-root.is-animating .av2-right-cap {
+  transition: left 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+/* Story segment bar */
+.av2-seg {
+  position: relative;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.28);
+  flex-shrink: 0;
+  overflow: hidden;
+  transition: height 160ms ease, background 160ms ease, opacity 180ms ease;
+}
+
+.av2-seg:first-child {
+  border-top-left-radius: 20px;
+  border-bottom-left-radius: 20px;
+}
+
+.av2-seg.is-last-seg {
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
+}
+
+.av2-seg-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  border-radius: inherit;
+  background: rgba(255, 255, 255, 0.74);
+  transition: background 160ms ease;
+}
+
+/* Active Red Scrub / Paused / Tree-open Landscape state */
+.tp-root.is-scrubbing .av2-seg,
+.tp-root.is-paused .av2-seg,
+.tp-root.is-holding-speed .av2-seg,
+.tp-root.is-ending .av2-seg,
+.tp-root.mode-landscape.is-tree-open .av2-seg {
+  height: 6px;
+}
+
+.tp-root.is-scrubbing .av2-seg-fill,
+.tp-root.is-paused .av2-seg-fill,
+.tp-root.is-holding-speed .av2-seg-fill,
+.tp-root.is-ending .av2-seg-fill,
+.tp-root.mode-landscape.is-tree-open .av2-seg-fill {
+  background: #ff2525;
+}
+
+/* Detail-expand focused segment: subtly thicker track & bright focus (Spec 3) */
+.av2-rail-root.is-detail .av2-seg {
+  opacity: 0.42;
+}
+
+.av2-rail-root.is-detail .av2-seg.is-focused {
+  opacity: 1;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 10px rgba(255, 37, 37, 0.35);
+}
+
+.av2-rail-root.is-detail .av2-seg.is-focused .av2-seg-fill {
+  background: linear-gradient(90deg, #ff2525 0%, #ff5454 100%);
+}
+
+/* Primary node marker at segment boundary (fixed visual size; priority: branch > game) */
+.av2-node {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.78);
+  flex-shrink: 0;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+}
+
+.av2-node.is-game {
+  border-radius: 2px;
+  transform: rotate(45deg) scale(0.9);
+  background: rgba(255, 210, 120, 0.85);
+}
+
+.av2-node.is-secondary {
+  display: none;
+}
+
+.av2-rail-root.is-detail .av2-node.is-secondary.is-in-focused {
+  display: block;
+}
+
+.av2-node.is-unreached {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.tp-root.is-scrubbing .av2-node:not(.is-unreached):not(.is-game),
+.tp-root.is-paused .av2-node:not(.is-unreached):not(.is-game),
+.tp-root.mode-landscape.is-tree-open .av2-node:not(.is-unreached):not(.is-game) {
+  background: #ff2525;
+  transform: scale(1.45);
+  box-shadow: 0 0 0 2px rgba(255, 37, 37, 0.35);
+}
+
+.tp-root.is-scrubbing .av2-node.is-unreached:not(.is-game) {
+  background: rgba(255, 255, 255, 0.52);
+  transform: scale(1.25);
+}
+
+/* Magnetic snap highlight on interactive branch node (±6-8pt, Spec 4) */
+.av2-node.is-snapped {
+  background: #ffffff !important;
+  transform: scale(2.05) !important;
+  box-shadow: 0 0 0 3px #ff2525, 0 0 14px rgba(255, 37, 37, 0.92) !important;
+  z-index: 6;
+}
+
+/* Single floating playhead thumb positioned in viewport coordinates (center-locked via translateX(-50%) — zero jump on grow!) */
+.av2-thumb {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 4px;
+  height: 6px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.90);
+  transform: translate3d(0, -50%, 0) translateX(-50%);
+  margin-left: 0;
+  pointer-events: none;
+  z-index: 8;
+  will-change: transform;
+  transition: width 150ms ease, height 150ms ease, border-radius 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.tp-root.is-scrubbing .av2-thumb,
+.tp-root.is-paused .av2-thumb,
+.tp-root.is-holding-speed .av2-thumb,
+.tp-root.mode-landscape.is-tree-open .av2-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 37, 37, 0.72), 0 0 0 2px rgba(255, 37, 37, 0.35);
+}
+
+.av2-rail-root.is-detail .av2-thumb {
+  width: 16px;
+  height: 16px;
+  box-shadow: 0 0 14px rgba(255, 58, 58, 0.9), 0 0 0 3px rgba(255, 255, 255, 0.32);
+}
+
+/* Subtle dwell charge halo on thumb during 600ms stationary hold in overview */
+.av2-thumb::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  opacity: 0;
+  transform: scale(0.55);
+  pointer-events: none;
+}
+
+.av2-rail-root.is-dwelling .av2-thumb::after {
+  animation: av2DwellPulse 440ms linear forwards;
+}
+
+@keyframes av2DwellPulse {
+  0%   { opacity: 0.15; transform: scale(1.35); }
+  100% { opacity: 0.95; transform: scale(0.88); border-color: #ff6b6b; }
+}
+
+/* Subtle background rail tail shown between growing frontier and pinned right cap when NOT yet overflowed */
+.av2-future-track {
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.av2-future-track.is-show {
+  opacity: 1;
+}
+
+.tp-root.is-scrubbing .av2-future-track,
+.tp-root.is-paused .av2-future-track {
+  height: 6px;
+}
+
+/* Right unlocked placeholder (`····` or orange trial-locked block) pinned flush to right edge (matching original rail!) */
+.av2-right-cap {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 180ms ease;
+}
+
+.av2-right-cap.is-hidden {
+  opacity: 0;
+}
+
+.av2-right-cap img.av2-more-dots {
+  width: 25px;
+  height: 4px;
+  opacity: 0.75;
+  display: block;
+}
+
+.av2-right-cap .av2-trial-block {
+  width: 68px;
+  height: 5px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, rgba(255, 114, 59, 0.92) 0%, rgba(255, 114, 59, 0.25) 100%);
+  border: 0.5px solid rgba(255, 152, 102, 0.45);
+}
+
+.tp-root.mode-landscape .av2-right-cap .av2-trial-block {
+  width: 118px;
+  height: 6px;
+}
+
+/* Floating segment title pill above expanded segment in detail mode (Spec 3) */
+.av2-detail-label {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, 6px);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(18, 12, 12, 0.86);
+  border: 1px solid rgba(255, 84, 84, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 12;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.48);
+  transition: opacity 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av2-detail-label.is-show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Floating boundary-block bubble ("剧情还未解锁") */
+.av2-block-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: rgba(26, 26, 30, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.94);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(6px);
+  z-index: 14;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  transition: opacity 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.av2-block-bubble.is-show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Subtle optional live state pill (for side-by-side comparison; toggleable in debug panel) */
+.av2-state-hud {
+  position: absolute;
+  top: max(54px, calc(env(safe-area-inset-top, 0px) + 12px));
+  left: max(16px, calc(env(safe-area-inset-left, 0px) + 12px));
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(14, 14, 18, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  pointer-events: none;
+  transition: border-color 180ms ease, background 180ms ease, opacity 200ms ease;
+}
+
+.tp-root.mode-landscape .av2-state-hud {
+  top: 16px;
+  left: max(22px, calc(env(safe-area-inset-left, 0px) + 16px));
+}
+
+.av2-state-hud.is-hidden {
+  opacity: 0;
+}
+
+.av2-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9ca3af;
+  flex-shrink: 0;
+}
+
+.av2-state-hud[data-mode="overview"] .av2-state-dot { background: #ff3a3a; box-shadow: 0 0 6px #ff3a3a; }
+.av2-state-hud[data-mode="detail"] .av2-state-dot   { background: #ff9f43; box-shadow: 0 0 6px #ff9f43; }
+.av2-state-hud[data-mode="snap"] .av2-state-dot     { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+.av2-state-hud[data-mode="overview"] { border-color: rgba(255, 58, 58, 0.42); }
+.av2-state-hud[data-mode="detail"]   { border-color: rgba(255, 159, 67, 0.50); }
+.av2-state-hud[data-mode="snap"]     { border-color: rgba(56, 189, 248, 0.55); }
