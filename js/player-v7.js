@@ -2523,10 +2523,12 @@
           return `<path d="${dTop}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} stroke-linecap="round" /><path d="${dBot}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} stroke-linecap="round" />`;
         }
 
-        // Sibling paths merge in the gutter, never through a choice card.
+        // Sibling branches that land on the same horizontal level are intentionally
+        // left unconnected.  They are separate choices, not a visual sequence;
+        // drawing a same-row return path makes the cards look like they are wired
+        // to one another (especially in the 3/4-option rows).
         if (fromPos.y === toPos.y) {
-          const d = `M ${x1} ${y1} C ${x1} ${y1+20}, ${x2} ${y1+20}, ${x2} ${y1}`;
-          return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} stroke-linecap="round" />`;
+          return '';
         }
         const midY = (y1 + y2) / 2;
         const d = Math.abs(x1 - x2) < 2
