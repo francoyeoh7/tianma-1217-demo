@@ -290,6 +290,8 @@
     triggerEnding() {
       this._clearTransientOverlays();
       this.state.endingOpen = true;
+      this.state.endingScrolled = false;
+      this.el.endingOverlay.classList.remove('is-scrolled');
       this._setVideoPaused(true);
       this._syncClasses();
       this._renderEnding();
@@ -2348,22 +2350,33 @@
     }
 
     /* ========== UNIFIED CHAPTERS & STORY TREE (Portrait Vertical & Landscape Horizontal + H-V-H Rules!) ========== */
+    _scrollActiveChapterTabIntoView(smooth = true) {
+      const activeTab = this.el.chapterTabs?.querySelector('.tp-chapter-card.is-selected');
+      if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+        try {
+          activeTab.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'nearest', block: 'nearest' });
+        } catch (_) {}
+      }
+    }
+
     _renderTreeDrawer() {
       const curNode = this.episode.nodes[this.state.currentNodeId];
       const playingChapterId = curNode ? curNode.chapter : this.episode.chapters[0].id;
       const selectedChapterId = this.state.treeSelectedChapter || playingChapterId;
 
-      // 1. Render Chapter Tabs with Exploration Progress Bar (Figma 693:29407)
+      // 1. Render Chapter Tabs with Exploration Progress Bar (Figma 693:29407 & 693:26084 & 1125:39374)
+      // Red 3-layer border tracks the chapter currently in the Story Tree viewport; equalizer icon strictly marks the playing chapter.
       this.el.chapterTabs.innerHTML = this.episode.chapters.map((ch) => {
         const chNodes = Object.values(this.episode.nodes).filter(n => !n.type && n.chapter === ch.id);
         const explored = chNodes.filter(n => this.state.visited.has(n.id)).length;
         const pct = chNodes.length ? Math.round((explored / chNodes.length) * 100) : 0;
-        const isLocked = ch.payLocked && !this.state.purchased;
+        const isPayLocked = Boolean(ch.payLocked && !this.state.purchased);
+        const isLocked = isPayLocked || (Boolean(ch.locked) && explored === 0);
         const isSelected = ch.id === selectedChapterId;
         const isPlayingCh = ch.id === playingChapterId;
 
         return `
-          <div class="tp-chapter-card ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}" data-ch-tab="${ch.id}">
+          <div class="tp-chapter-card ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''}" data-ch-tab="${ch.id}" data-ch-pay="${isPayLocked ? '1' : '0'}" data-ch-locked="${isLocked ? '1' : '0'}">
             <img class="tp-ch-bg" src="${ch.thumb}" alt="" />
             <div class="tp-ch-title">${ch.range}</div>
             ${isPlayingCh ? `<img class="tp-ch-eq" src="${A.equalizerIcon}" alt="" />` : ''}
@@ -2378,14 +2391,23 @@
         card.addEventListener('click', (e) => {
           e.stopPropagation();
           const cid = card.dataset.chTab;
-          const ch = this.episode.chapters.find(c => c.id === cid);
-          if (ch && ch.payLocked && !this.state.purchased) {
+          if (card.dataset.chPay === '1') {
             this.triggerBuyout();
             return;
           }
-          // Figma 829:22631: Clicking Chapter Tab ONLY scrolls tree view, does NOT change playback!
+          if (card.dataset.chLocked === '1') {
+            card.classList.remove('is-shaking');
+            void card.offsetWidth;
+            card.classList.add('is-shaking');
+            this.showToast('待解锁章节，需先探索前置剧情');
+            return;
+          }
+          // Figma 829:22631 & 1125:39374: Clicking Chapter Tab ONLY scrolls tree view & updates red viewport border, does NOT change playback!
           this.state.treeSelectedChapter = cid;
-          this._renderTreeDrawer();
+          this.el.chapterTabs.querySelectorAll('[data-ch-tab]').forEach(el => {
+            el.classList.toggle('is-selected', el.dataset.chTab === cid);
+          });
+          this._scrollActiveChapterTabIntoView(true);
           this._scrollTreeToChapter(cid);
         });
       });
@@ -2396,6 +2418,7 @@
       } else {
         this._renderLandscapeTree();
       }
+      requestAnimationFrame(() => this._scrollActiveChapterTabIntoView(false));
     }
 
     _renderPortraitTree() {
@@ -2448,7 +2471,7 @@
         const y1 = fromPos.y + fromPos.h;
         const x2 = toPos.x + toPos.w / 2;
         const y2 = toPos.y;
-        const stroke = style === 'active' ? '#ff2525' : (style === 'explored' ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.28)');
+        const stroke = style === 'active' ? '#ff2525' : (style === 'explored' ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)');
         const dash = style === 'locked' ? 'stroke-dasharray="4 4"' : '';
 
         // Cross-chapter link: converge smoothly above chapter banner, pause across title text, drop vertically below into chapter start node!
@@ -2566,7 +2589,7 @@
           const sy = y2 > y1 ? 1 : -1;
           d = `M ${x1} ${y1} L ${midX - r} ${y1} Q ${midX} ${y1} ${midX} ${y1 + sy * r} L ${midX} ${y2 - sy * r} Q ${midX} ${y2} ${midX + r} ${y2} L ${x2} ${y2}`;
         }
-        const stroke = style === 'active' ? '#ff2525' : (style === 'explored' ? 'rgba(255,255,255,0.88)' : 'rgba(255,255,255,0.34)');
+        const stroke = style === 'active' ? '#ff2525' : (style === 'explored' ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)');
         const dash = style === 'locked' ? 'stroke-dasharray="4 4"' : '';
         return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} stroke-linecap="round" />`;
       };
@@ -2741,22 +2764,24 @@
     _handleTreeScroll() {
       if (!this.state.treeOpen) return;
       if (this.state.mode === 'portrait' && this._chapterOffsets) {
-        // Figma 693:26139: Scrolling tree auto-switches highlighted chapter tab!
-        const st = this.el.treeViewport.scrollTop + 70;
+        // Figma 693:26139 & 1125:39374 ("红色边缘为视角中的章节段落"): Scrolling tree auto-switches red-bordered viewport chapter tab!
+        const st = this.el.treeViewport.scrollTop + 92;
         let matched = this.episode.chapters[0].id;
         for (const ch of this.episode.chapters) {
-          if (this._chapterOffsets[ch.id] <= st) matched = ch.id;
+          if (this._chapterOffsets[ch.id] !== undefined && this._chapterOffsets[ch.id] <= st) matched = ch.id;
         }
         if (matched !== this.state.treeSelectedChapter) {
           this.state.treeSelectedChapter = matched;
           this.el.chapterTabs.querySelectorAll('[data-ch-tab]').forEach(el => {
             el.classList.toggle('is-selected', el.dataset.chTab === matched);
           });
+          this._scrollActiveChapterTabIntoView(true);
         }
       } else if (this.state.mode === 'landscape') {
-        // Horizontal chapter-tab auto-sync while panning landscape Story Tree (Figma 801:17262)
+        // Horizontal viewport chapter sync while panning landscape Story Tree (Figma 801:17262 & 1125:39374)
         if (this._chapterOffsets) {
-          const sl = this.el.treeViewport.scrollLeft + 120;
+          const vp = this.el.treeViewport;
+          const sl = vp.scrollLeft + Math.min(320, Math.round((vp.clientWidth || 720) * 0.36));
           let matched = this.episode.chapters[0].id;
           for (const ch of this.episode.chapters) {
             if (this._chapterOffsets[ch.id] !== undefined && this._chapterOffsets[ch.id] <= sl) matched = ch.id;
@@ -2766,6 +2791,7 @@
             this.el.chapterTabs.querySelectorAll('[data-ch-tab]').forEach(el => {
               el.classList.toggle('is-selected', el.dataset.chTab === matched);
             });
+            this._scrollActiveChapterTabIntoView(true);
           }
         }
         this._updateLandscapeOverflowPills();
@@ -3015,18 +3041,26 @@
       this.el.guideOverlay.classList.add('is-open');
     }
 
-    /* ========== ENDING / POST-SHOW RECOMMENDATION (Figma 727:8226 & 727:9008) ========== */
+    /* ========== ENDING / POST-SHOW RECOMMENDATION (Figma Frame 1739336305: 727:8226, 727:9008 <-> 727:9185) ========== */
     _renderEnding() {
       const s = this.state;
       const recs = [
-        { id: 'quarry', title: '采石场惊魂', studio: '远山叙事', img: A.coverQuarryWide, mode: 'landscape' },
-        { id: 'mask', title: '假面破局', studio: '远山叙事', img: A.coverFrankStone, mode: 'landscape' },
-        { id: 'deadcity', title: '孤楼死局：封城72小时', studio: '城市边界', img: A.coverDeadCity, mode: 'portrait' },
-        { id: 'harbor', title: '海港', studio: '潮汐互动', img: A.detroitStill1, mode: 'landscape' },
-        { id: 'metro', title: '末班地铁', studio: '末站剧社', img: A.coverMetro, mode: 'portrait' },
-        { id: 'visitor', title: '第七位来客', studio: '纸灯叙事', img: A.coverUntilDawn, mode: 'portrait' },
-        { id: 'dusk', title: '雾中来信', studio: '暮色工作室', img: A.coverLis, mode: 'portrait' },
-        { id: 'north', title: '底特律：化身为人', studio: '北岸互动', img: A.coverDetroit, mode: 'landscape' }
+        { id: 'quarry', title: '采石场惊魂', studio: '远山叙事', img: A.coverQuarryWide, avatar: A.coverQuarry, mode: 'landscape' },
+        { id: 'mask', title: '假面破局', studio: '远山叙事', img: A.coverFrankStone, avatar: A.coverFrankStone, mode: 'landscape' },
+        { id: 'deadcity', title: '孤楼死局：封城72小时', studio: '城市边界', img: A.coverDeadCity, avatar: A.coverDeadCity, mode: 'portrait' },
+        { id: 'harbor', title: '海港', studio: '潮汐互动', img: A.detroitStill1, avatar: A.coverDetroit, mode: 'landscape' },
+        { id: 'lastletter', title: '最后一封信', studio: '末站剧社', img: A.coverMetro, avatar: A.coverMetro, mode: 'portrait' },
+        { id: 'visitor', title: '第七位来客', studio: '纸灯叙事', img: A.coverUntilDawn, avatar: A.coverUntilDawn, mode: 'portrait' },
+        { id: 'dusk', title: '雾中来信', studio: '暮色工作室', img: A.coverLis, avatar: A.coverLis, mode: 'portrait' },
+        { id: 'metro', title: '末班地铁', studio: '北岸互动', img: A.coverDetroit, avatar: A.detroitStill2, mode: 'landscape' },
+        { id: 'wolf', title: '暗夜回响', studio: '远山叙事', img: A.coverWolf, avatar: A.coverWolf, mode: 'landscape' },
+        { id: 'twelve', title: '十二分钟', studio: '纸灯叙事', img: A.coverTwelve, avatar: A.coverTwelve, mode: 'landscape' },
+        { id: 'immortality', title: '不朽胶片', studio: '城市边界', img: A.coverImmortality, avatar: A.coverImmortality, mode: 'portrait' },
+        { id: 'detroit2', title: '底特律：化身为人', studio: '潮汐互动', img: A.detroitStill2, avatar: A.coverDetroit, mode: 'landscape' },
+        { id: 'quarry2', title: '失落黎明', studio: '末站剧社', img: A.coverQuarrySplitL, avatar: A.coverQuarry, mode: 'landscape' },
+        { id: 'shadow', title: '雨夜孤宅', studio: '暮色工作室', img: A.cgShadowPortrait, avatar: A.cgLampPortrait, mode: 'portrait' },
+        { id: 'harbor2', title: '霓虹渡口', studio: '北岸互动', img: A.coverQuarrySplitR, avatar: A.coverDetroit, mode: 'landscape' },
+        { id: 'chair', title: '零点证词', studio: '城市边界', img: A.cgChairStill, avatar: A.coverFrankStone, mode: 'portrait' }
       ];
 
       const studioPillHtml = `
@@ -3036,12 +3070,7 @@
         </button>
       `;
 
-      const displayCards = s.mode === 'landscape' ? recs.slice(0, 8) : recs.slice(0, 6);
-
-      this.el.endingOverlay.innerHTML = `
-        ${s.mode === 'landscape'
-          ? `${studioPillHtml}<div class="tp-end-land-head"><div class="tp-end-title">${this.episode.title}</div></div>`
-          : `${studioPillHtml}<div class="tp-end-title">${this.episode.title}</div>`}
+      const actionsHtml = `
         <div class="tp-end-actions">
           <button type="button" class="tp-end-act-btn ${s.likedShow ? 'is-active' : ''}" id="tpEndLike">
             <span class="tp-end-act-circle"><img src="${A.endLike}" alt="" /></span><span>点赞</span>
@@ -3056,48 +3085,196 @@
             <span class="tp-end-act-circle"><img src="${A.endShare}" alt="" /></span><span>分享</span>
           </button>
         </div>
-        ${s.mode === 'landscape' ? '<div class="tp-end-rec-heading">猜您喜欢</div>' : ''}
-        <div class="tp-end-rec-grid">
-          ${displayCards.map(r => `
-            <div class="tp-end-rec-card" data-rec-mode="${r.mode}" data-rec-title="${r.title}">
-              <img class="tp-rec-bg" src="${r.img}" alt="" />
-              <div class="tp-rec-studio"><img src="${A.coverQuarry}" alt="" /><span>${r.studio}</span></div>
-              <div class="tp-rec-title">${r.title}</div>
-            </div>
-          `).join('')}
-        </div>
       `;
 
-      this.el.endingOverlay.querySelector('#tpEndFollow').addEventListener('click', () => {
+      const renderCards = (list) => list.map(r => `
+        <div class="tp-end-rec-card" data-rec-mode="${r.mode}" data-rec-title="${r.title}" data-rec-studio="${r.studio}">
+          <img class="tp-rec-bg" src="${r.img}" alt="" />
+          <div class="tp-rec-studio"><img src="${r.avatar || A.coverQuarry}" alt="" /><span>${r.studio}</span></div>
+          <div class="tp-rec-title">${r.title}</div>
+        </div>
+      `).join('');
+
+      if (s.mode === 'landscape') {
+        this.el.endingOverlay.innerHTML = `
+          ${studioPillHtml}
+          <div class="tp-end-sticky-head" id="tpEndHead">
+            <div class="tp-end-title">${this.episode.title}</div>
+          </div>
+          <div class="tp-end-collapsible" id="tpEndCollapsible">
+            ${actionsHtml}
+            <div class="tp-end-rec-heading">猜您喜欢</div>
+          </div>
+          <div class="tp-end-scroll tm-scroll-y" id="tpEndScroll">
+            <div class="tp-end-rec-grid">${renderCards(recs)}</div>
+          </div>
+        `;
+        this.el.endingOverlay.classList.toggle('is-scrolled', Boolean(s.endingScrolled));
+        this._bindLandscapeEndingScroll();
+      } else {
+        this.el.endingOverlay.classList.remove('is-scrolled');
+        this.el.endingOverlay.innerHTML = `
+          ${studioPillHtml}
+          <div class="tp-end-title">${this.episode.title}</div>
+          ${actionsHtml}
+          <div class="tp-end-rec-grid">${renderCards(recs.slice(0, 6))}</div>
+        `;
+      }
+
+      // In-place button state updates (zero DOM rebuild, preserves scroll position!)
+      const followBtn = this.el.endingOverlay.querySelector('#tpEndFollow');
+      followBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         this.state.followedStudio = !this.state.followedStudio;
-        this._renderEnding();
+        followBtn.classList.toggle('is-followed', this.state.followedStudio);
+        const plusEl = followBtn.querySelector('.tp-end-studio-plus');
+        if (plusEl) plusEl.textContent = this.state.followedStudio ? '✓' : '+';
         this.showToast(this.state.followedStudio ? `已关注 ${this.episode.studio}` : '已取消关注');
       });
-      this.el.endingOverlay.querySelector('#tpEndLike').addEventListener('click', () => {
+
+      const likeBtn = this.el.endingOverlay.querySelector('#tpEndLike');
+      likeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         this.state.likedShow = !this.state.likedShow;
-        this._renderEnding();
+        likeBtn.classList.toggle('is-active', this.state.likedShow);
         this.showToast(this.state.likedShow ? '已点赞本作品' : '已取消点赞');
       });
-      this.el.endingOverlay.querySelector('#tpEndFav').addEventListener('click', () => {
+
+      const favBtn = this.el.endingOverlay.querySelector('#tpEndFav');
+      favBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         this.state.favedShow = !this.state.favedShow;
-        this._renderEnding();
+        favBtn.classList.toggle('is-active', this.state.favedShow);
         this.showToast(this.state.favedShow ? '已加入我的收藏' : '已取消收藏');
       });
-      this.el.endingOverlay.querySelector('#tpEndComment').addEventListener('click', () => {
+
+      this.el.endingOverlay.querySelector('#tpEndComment').addEventListener('click', (e) => {
+        e.stopPropagation();
         if (this.onOpenComments) this.onOpenComments();
         else this.showToast('剧评入口已打开（完整软件模式可发表点评）');
       });
-      this.el.endingOverlay.querySelector('#tpEndShare').addEventListener('click', () => {
+
+      this.el.endingOverlay.querySelector('#tpEndShare').addEventListener('click', (e) => {
+        e.stopPropagation();
         this.showToast('已复制作品体验链接');
       });
+
+      // Frame 1739336305: Clicking any recommendation card jumps directly into that episode's playback mode!
       this.el.endingOverlay.querySelectorAll('[data-rec-mode]').forEach((card) => {
-        card.addEventListener('click', () => {
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
           const targetMode = card.dataset.recMode;
+          const recTitle = card.dataset.recTitle;
           this.state.endingOpen = false;
-          this.setMode(targetMode);
-          this.showToast(`正在进入《${card.dataset.recTitle}》`);
+          this.state.endingScrolled = false;
+          this.el.endingOverlay.classList.remove('is-scrolled');
+          if (targetMode !== this.state.mode) {
+            this.setMode(targetMode);
+          } else {
+            const firstId = this.episode.initialPath[0];
+            this._loadNode(firstId, 0, true);
+            this._syncClasses();
+            this._renderAll();
+          }
+          this.showToast(`正在进入《${recTitle}》`);
         });
       });
+    }
+
+    /* Frame 1739336305 Two-Phase Landscape Scroll-Up Collapse State Machine (727:9008 <-> 727:9185):
+     * Phase 0 -> Phase 1: First upward swipe / downward scroll collapses [点赞/收藏/评论/分享] & "猜您喜欢",
+     *   fades in deeper dark gradient backdrop, and keeps Row 1 cleanly aligned intact right below the title (scrollTop = 0)!
+     * Phase 1 scrolling: Further scrolling moves smoothly through Rows 2–4.
+     * Phase 1 -> Phase 0: Swiping/wheeling down once back at top (scrollTop <= 2) smoothly restores [点赞/收藏/评论/分享] + "猜您喜欢"! */
+    _bindLandscapeEndingScroll() {
+      const overlay = this.el.endingOverlay;
+      const scrollEl = overlay.querySelector('#tpEndScroll');
+      if (!scrollEl) return;
+
+      let phaseLockUntil = 0;
+
+      const enterCollapsed = () => {
+        if (this.state.endingScrolled) return;
+        this.state.endingScrolled = true;
+        overlay.classList.add('is-scrolled');
+        phaseLockUntil = Date.now() + 260;
+        // Keep Row 1 100% intact cleanly right below the sticky header (matching Figma 727:9185)!
+        scrollEl.scrollTop = 0;
+        requestAnimationFrame(() => { scrollEl.scrollTop = 0; });
+      };
+
+      const exitCollapsed = () => {
+        if (!this.state.endingScrolled) return;
+        this.state.endingScrolled = false;
+        overlay.classList.remove('is-scrolled');
+        phaseLockUntil = Date.now() + 260;
+        scrollEl.scrollTop = 0;
+      };
+
+      scrollEl.addEventListener('scroll', () => {
+        if (Date.now() < phaseLockUntil) {
+          if (this.state.endingScrolled && scrollEl.scrollTop > 0 && scrollEl.scrollTop < 60) {
+            scrollEl.scrollTop = 0;
+          }
+          return;
+        }
+        if (!this.state.endingScrolled && scrollEl.scrollTop > 6) {
+          enterCollapsed();
+        }
+      }, { passive: true });
+
+      // Desktop mouse wheel: Phase 0 wheel-down -> collapse intact; Phase 1 at top wheel-up -> restore!
+      overlay.onwheel = (e) => {
+        if (!this.state.endingOpen || this.state.mode !== 'landscape') return;
+        if (Date.now() < phaseLockUntil) {
+          e.preventDefault();
+          return;
+        }
+        if (!this.state.endingScrolled && e.deltaY > 6) {
+          e.preventDefault();
+          enterCollapsed();
+        } else if (this.state.endingScrolled && scrollEl.scrollTop <= 2 && e.deltaY < -6) {
+          e.preventDefault();
+          exitCollapsed();
+        }
+      };
+
+      // Mobile touch / pointer swipe (works in native landscape AND 90°-rotated portrait!)
+      let swipe = null;
+      overlay.onpointerdown = (e) => {
+        if (!this.state.endingOpen || this.state.mode !== 'landscape') return;
+        const pt = this._eventToLocal(e);
+        swipe = {
+          id: e.pointerId,
+          startY: pt.y,
+          startScrollTop: scrollEl.scrollTop,
+          isManual: this._isRotated90()
+        };
+      };
+      overlay.onpointermove = (e) => {
+        if (!swipe || e.pointerId !== swipe.id) return;
+        const pt = this._eventToLocal(e);
+        const dyUp = swipe.startY - pt.y; // > 0 when swiping finger UP
+        if (Date.now() < phaseLockUntil) return;
+        if (!this.state.endingScrolled && dyUp > 18) {
+          enterCollapsed();
+          swipe.startY = pt.y;
+          swipe.startScrollTop = 0;
+          return;
+        }
+        if (this.state.endingScrolled && scrollEl.scrollTop <= 2 && dyUp < -22) {
+          exitCollapsed();
+          swipe.startY = pt.y;
+          swipe.startScrollTop = 0;
+          return;
+        }
+        if (swipe.isManual && this.state.endingScrolled && Math.abs(dyUp) > 4) {
+          scrollEl.scrollTop = Math.max(0, swipe.startScrollTop + dyUp);
+        }
+      };
+      const endSwipe = () => { swipe = null; };
+      overlay.onpointerup = endSwipe;
+      overlay.onpointercancel = endSwipe;
     }
 
     /* ========== BUYOUT UNLOCK MODAL (Figma 723:21317 & 839:12138) ========== */
@@ -3222,10 +3399,12 @@
       this.state.treeOpen = false;
       this.state.settingsOpen = false;
       this.state.endingOpen = false;
+      this.state.endingScrolled = false;
       this.state.errorOpen = false;
       this.state.buyoutOpen = false;
       this.state.qteOpen = false;
       this.state.guideOpen = false;
+      this.el.endingOverlay.classList.remove('is-scrolled');
       this.el.guideOverlay.classList.remove('is-open');
       this.el.buyoutBackdrop.classList.remove('is-open');
       this.el.root.style.removeProperty('--tp-tray-offset');
