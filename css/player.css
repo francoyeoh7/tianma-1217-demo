@@ -1214,17 +1214,28 @@
   transform: translateY(14px);
 }
 
-/* Landscape Right-Side Branch Drawer (Figma 675:81547 & 693:26913: clears dimmed capsule & bottom expanded timeline) */
+/* Landscape Right-Side Branch Drawer (Figma 675:81547 & 693:26913: vertically centered cleanly between dimmed top-right capsule & bottom timeline) */
 .tp-root.mode-landscape .tp-branch-layer {
   right: max(26px, calc(env(safe-area-inset-right, 0px) + 18px));
-  top: 52px;
+  top: 47%;
+  bottom: auto;
   width: 248px;
-  transform: translateX(18px);
+  transform: translate(18px, -50%);
+}
+
+.tp-root.mode-landscape.is-expanded .tp-branch-layer {
+  top: 43%;
 }
 
 .tp-root.is-branch-open .tp-branch-layer {
   opacity: 1;
   transform: translate(0, 0);
+  pointer-events: auto;
+}
+
+.tp-root.mode-landscape.is-branch-open .tp-branch-layer {
+  opacity: 1;
+  transform: translate(0, -50%);
   pointer-events: auto;
 }
 
@@ -1271,9 +1282,9 @@
   gap: 8px;
 }
 
-/* Landscape 5-6 options -> fixed scrollable viewport cleanly above timeline (Figma 693:26312: 220pt) */
+/* Landscape 5-6 options -> fixed scrollable viewport cleanly centered above timeline (Figma 693:26312) */
 .tp-root.mode-landscape .tp-branch-list.is-scroll-220 {
-  max-height: 214px;
+  max-height: 196px;
   overflow-y: auto;
   padding-right: 2px;
   -webkit-overflow-scrolling: touch;
@@ -1829,7 +1840,8 @@
   color: rgba(255, 255, 255, 0.52);
 }
 
-/* Landscape Multi-Branch Overflow Indicator ("⌄ 还有 1 项" / "⌃ 还有 1 项" Figma 801:16633 & 801:17017) */
+/* Landscape Multi-Branch Overflow Indicator ("⌄ 还有 1 项" / "⌃ 还有 1 项" Figma 801:16633 & 801:17017)
+ * Rigid width:max-content + nowrap so it NEVER wraps or deforms near screen edges — clips cleanly at drawer edge! */
 .tp-tree-more-pill {
   position: absolute;
   z-index: 15;
@@ -1837,6 +1849,7 @@
   align-items: center;
   gap: 4px;
   height: 24px;
+  width: max-content;
   padding: 0 10px;
   border-radius: 20px;
   background: rgba(20, 20, 24, 0.92);
@@ -1844,6 +1857,8 @@
   color: rgba(255, 255, 255, 0.92);
   font-size: 11.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
   cursor: pointer;
 }

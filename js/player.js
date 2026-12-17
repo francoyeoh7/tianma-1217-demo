@@ -2793,19 +2793,38 @@
         if (p.y < viewTop - 10) aboveCount++;
       });
 
-      // Align pill directly onto the vertical branch connector trunk (Figma 801:16633 & 801:17017)
+      // Place pill directly on the vertical branch trunk WITHOUT artificial inward clamping —
+      // let it clip cleanly along the drawer edge without wrapping/deforming!
+      let trunkInRange = true;
       if (this._multiBranchTrunkX !== null) {
-        const pillLeft = Math.max(66, Math.min(vp.clientWidth - 66, this._multiBranchTrunkX - vp.scrollLeft));
-        this.el.treeMoreBottom.style.left = `${pillLeft}px`;
-        this.el.treeMoreTop.style.left = `${pillLeft}px`;
+        const rawPillLeft = Math.round(this._multiBranchTrunkX - vp.scrollLeft);
+        trunkInRange = rawPillLeft > -80 && rawPillLeft < vp.clientWidth + 80;
+        this.el.treeMoreBottom.style.left = `${rawPillLeft}px`;
+        this.el.treeMoreTop.style.left = `${rawPillLeft}px`;
       }
 
-      const hiddenBelow = belowCount > 0 && vp.scrollTop < maxScrollY - 10;
-      const hiddenAbove = aboveCount > 0 && vp.scrollTop > 10;
+      const hiddenBelow = trunkInRange && belowCount > 0 && vp.scrollTop < maxScrollY - 10;
+      const hiddenAbove = trunkInRange && aboveCount > 0 && vp.scrollTop > 10;
       this.el.treeMoreBottom.textContent = `⌄ 还有 ${Math.max(1, belowCount)} 项`;
       this.el.treeMoreTop.textContent = `⌃ 还有 ${Math.max(1, aboveCount)} 项`;
       this.el.treeMoreBottom.classList.toggle('is-show', hiddenBelow);
       this.el.treeMoreTop.classList.toggle('is-show', hiddenAbove);
+
+      // Mutual-exclusion rule: if "还有 N 项" collides/overlaps with "回到当前", ONLY display "回到当前"!
+      const overlapsBackBtn = (pillEl) => {
+        if (!pillEl || !pillEl.classList.contains('is-show') || !this.el.backCurrent) return false;
+        const a = pillEl.getBoundingClientRect();
+        const b = this.el.backCurrent.getBoundingClientRect();
+        if (!a.width || !b.width) return false;
+        const pad = 6;
+        return !(a.right + pad < b.left || a.left - pad > b.right || a.bottom + pad < b.top || a.top - pad > b.bottom);
+      };
+      if (overlapsBackBtn(this.el.treeMoreTop)) {
+        this.el.treeMoreTop.classList.remove('is-show');
+      }
+      if (overlapsBackBtn(this.el.treeMoreBottom)) {
+        this.el.treeMoreBottom.classList.remove('is-show');
+      }
     }
 
     _closeTreeDrawer() {
