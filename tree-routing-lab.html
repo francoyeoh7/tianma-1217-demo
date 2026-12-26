@@ -1,0 +1,2385 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>天马互动剧场 · 剧情树连线规则实验室（自由编排 & 算法对比 Demo）</title>
+  <style>
+    :root {
+      --bg: #08080c;
+      --panel: #121218;
+      --panel-2: #181822;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.22);
+      --text: #f4f4f6;
+      --muted: #9ca3af;
+      --red: #ff2525;
+      --red-soft: rgba(255, 37, 37, 0.18);
+      --gold: #f5c400;
+      --blue: #38bdf8;
+      --green: #34d399;
+      --font: "PingFang SC", -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 0%, #1a1216 0%, #09090d 55%, #060609 100%);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    button, input, select {
+      font: inherit;
+      color: inherit;
+      outline: none;
+    }
+    button { cursor: pointer; border: none; background: none; }
+
+    /* ========== STUDIO LAYOUT ========== */
+    .lab-shell {
+      display: grid;
+      grid-template-columns: 316px 1fr 286px;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    .lab-panel {
+      background: rgba(16, 16, 22, 0.92);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 14px 14px 24px;
+      gap: 14px;
+    }
+    .lab-panel.is-right {
+      border-right: none;
+      border-left: 1px solid var(--border);
+    }
+
+    .lab-panel::-webkit-scrollbar { width: 5px; }
+    .lab-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 99px; }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #ff3a3a, #b91c1c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(255, 37, 37, 0.36);
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.25; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .sec-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .sec-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e4e4e7;
+    }
+    .sec-head small { font-weight: 500; font-size: 11px; color: var(--muted); }
+
+    /* Mode Selector Cards */
+    .mode-list { display: flex; flex-direction: column; gap: 7px; }
+    .mode-btn {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 150ms ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .mode-btn:hover { background: rgba(255, 255, 255, 0.07); }
+    .mode-btn .m-top { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 700; color: #f4f4f6; }
+    .mode-btn .m-desc { font-size: 11px; color: var(--muted); line-height: 1.45; }
+    .mode-btn .m-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      font-weight: 700;
+    }
+    .mode-btn.is-active[data-mode="portal"] {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.7);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.14);
+    }
+    .mode-btn.is-active[data-mode="singleBus"] {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.7);
+    }
+    .mode-btn.is-active[data-mode="legacy"] {
+      background: rgba(255, 58, 58, 0.16);
+      border-color: rgba(255, 74, 74, 0.75);
+    }
+
+    /* Rule Toggles */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 2px;
+      font-size: 12px;
+      color: #e4e4e7;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .toggle-lbl { display: flex; flex-direction: column; gap: 1px; }
+    .toggle-lbl span { font-size: 12px; font-weight: 600; }
+    .toggle-lbl small { font-size: 10.5px; color: var(--muted); }
+
+    .sw {
+      width: 38px;
+      height: 21px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.14);
+      position: relative;
+      flex-shrink: 0;
+      transition: background 160ms ease;
+    }
+    .sw::after {
+      content: '';
+      position: absolute;
+      top: 2.5px;
+      left: 2.5px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sw.is-on { background: var(--red); }
+    .sw.is-on::after { transform: translateX(17px); }
+
+    /* Live Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .metric-box {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .metric-val { font-size: 18px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+    .metric-val.is-good { color: var(--green); }
+    .metric-val.is-warn { color: var(--gold); }
+    .metric-val.is-bad { color: #ff5c5c; }
+    .metric-name { font-size: 10.5px; color: var(--muted); }
+
+    /* Presets */
+    .preset-list { display: flex; flex-direction: column; gap: 6px; }
+    .preset-btn {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      font-size: 12px;
+      font-weight: 600;
+      color: #e4e4e7;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition: all 140ms ease;
+    }
+    .preset-btn small { font-size: 10.5px; font-weight: 400; color: var(--muted); }
+    .preset-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); }
+    .preset-btn.is-active {
+      background: rgba(245, 196, 0, 0.14);
+      border-color: rgba(245, 196, 0, 0.65);
+      color: #fef08a;
+    }
+
+    /* ========== CENTER PHONE STAGE ========== */
+    .lab-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 16px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .stage-topbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(18, 18, 24, 0.88);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      z-index: 20;
+    }
+    .top-pill {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      color: #e4e4e7;
+      transition: all 140ms ease;
+    }
+    .top-pill:hover { background: rgba(255, 255, 255, 0.12); }
+    .top-pill.is-active { background: var(--red); border-color: #ff6b6b; color: #fff; }
+    .top-pill.is-blue.is-active { background: rgba(56, 189, 248, 0.25); border-color: var(--blue); color: #e0f2fe; }
+    .top-sep { width: 1px; height: 14px; background: rgba(255,255,255,0.14); }
+
+    /* Authentic iPhone 402px Tianma 1217 Frame */
+    .phone-wrap {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .phone-frame {
+      width: 402px;
+      height: 760px;
+      border-radius: 44px;
+      background: #0b0b0f;
+      border: 2px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(0, 0, 0, 0.9);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transform-origin: center center;
+    }
+
+    /* iOS Status bar */
+    .ios-status {
+      height: 44px;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 30;
+      background: linear-gradient(180deg, rgba(10,10,14,0.96), rgba(10,10,14,0.72));
+    }
+    .ios-time { font-size: 14px; font-weight: 700; color: #fff; letter-spacing: 0.2px; }
+    .ios-island { width: 104px; height: 26px; border-radius: 99px; background: #000; }
+    .ios-icons { display: flex; align-items: center; gap: 6px; }
+    .ios-icons img { height: 12px; display: block; }
+
+    /* Authentic Tianma Story Tree Drawer Header */
+    .tree-header {
+      padding: 6px 14px 10px;
+      background: linear-gradient(180deg, rgba(16, 16, 22, 0.96) 0%, rgba(16, 16, 22, 0.86) 80%, rgba(16, 16, 22, 0) 100%);
+      position: relative;
+      z-index: 25;
+      flex-shrink: 0;
+    }
+    .drawer-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.24);
+      margin: 0 auto 10px;
+    }
+    .chap-tabs {
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .chap-tabs::-webkit-scrollbar { display: none; }
+    .chap-tab {
+      position: relative;
+      flex-shrink: 0;
+      min-width: 78px;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 11.5px;
+      font-weight: 600;
+      overflow: hidden;
+    }
+    .chap-tab.is-active {
+      border-color: rgba(255, 37, 37, 0.9);
+      background: linear-gradient(180deg, rgba(255, 37, 37, 0.22), rgba(24, 14, 16, 0.88));
+      color: #fff;
+      box-shadow: 0 0 12px rgba(255, 37, 37, 0.28);
+    }
+    .chap-prog {
+      width: 44px;
+      height: 2.5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+    .chap-prog > i {
+      display: block;
+      height: 100%;
+      background: #fff;
+      border-radius: 99px;
+    }
+    .chap-tab.is-active .chap-prog > i { background: #ff3b3b; }
+
+    .tree-subbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+    .env-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 16, 22, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #d4d4d8;
+      white-space: nowrap;
+    }
+    .env-badge.is-narrowed { border-color: rgba(56, 189, 248, 0.55); color: #bae6fd; }
+    .env-badge.is-legacy { border-color: rgba(255, 74, 74, 0.55); color: #fca5a5; }
+
+    .back-cur-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(28, 28, 36, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(10px);
+      font-size: 11px;
+      font-weight: 600;
+      color: #f4f4f6;
+    }
+    .back-cur-btn img { width: 12px; height: 12px; }
+
+    /* Story Tree Viewport with Ambient Tianma Backdrop */
+    .tree-viewport {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      background-color: #0e0e13;
+      background-size: cover;
+      background-position: center top;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tree-viewport::-webkit-scrollbar { width: 4px; height: 4px; }
+    .tree-viewport::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+    .tree-viewport::before {
+      content: '';
+      position: fixed;
+      pointer-events: none;
+    }
+
+    .tree-canvas {
+      position: relative;
+      min-width: 100%;
+      min-height: 100%;
+    }
+
+    /* Ambient darkened background layer inside canvas */
+    .tree-bg-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(12,12,16,0.72) 0%, rgba(11,11,15,0.86) 45%, rgba(10,10,14,0.92) 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* SVG Edge Layer */
+    .tree-svg {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 2;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .edge-hit {
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+    .edge-hit:hover + .edge-vis,
+    .edge-vis.is-selected {
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.95));
+      stroke: #38bdf8 !important;
+      stroke-width: 2.8px !important;
+    }
+    .edge-vis.is-active {
+      filter: drop-shadow(0 0 5px rgba(255, 37, 37, 0.65));
+    }
+
+    /* Preview arc layer on portal hover or drag-to-connect */
+    .tree-svg-top {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 22;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    /* Chapter Banner (exact Figma 1217 look) */
+    .chap-banner {
+      position: absolute;
+      transform: translateX(-50%);
+      text-align: center;
+      z-index: 4;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .chap-banner-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.92);
+      padding: 2px 12px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, rgba(255,37,37,0), rgba(255,37,37,0.22), rgba(255,37,37,0));
+    }
+    .chap-banner-name {
+      font-size: 10.5px;
+      color: rgba(255, 255, 255, 0.56);
+      margin-top: 2px;
+    }
+
+    /* Real Figma 1217 Node Card (76x72pt) */
+    .tn-card {
+      position: absolute;
+      width: 76px;
+      height: 72px;
+      border-radius: 10px;
+      overflow: visible;
+      z-index: 6;
+      cursor: pointer;
+      transition: transform 140ms ease, box-shadow 140ms ease;
+    }
+    .tn-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #17171f;
+      border: 1.2px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+    .tn-card.is-playing .tn-inner {
+      border: 1.8px solid #ff2525;
+      box-shadow: 0 0 18px rgba(255, 37, 37, 0.52), 0 6px 18px rgba(0, 0, 0, 0.55);
+    }
+    .tn-card.is-locked .tn-inner {
+      background: rgba(24, 24, 32, 0.78);
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+    .tn-card.is-selected .tn-inner {
+      box-shadow: 0 0 0 2px #38bdf8, 0 0 20px rgba(56, 189, 248, 0.5);
+    }
+    .tn-card.is-drop-target .tn-inner {
+      box-shadow: 0 0 0 2.5px #f5c400, 0 0 22px rgba(245, 196, 0, 0.65);
+      transform: scale(1.06);
+    }
+    .tn-card.is-portal-lit .tn-inner {
+      box-shadow: 0 0 0 2px #ff5454, 0 0 22px rgba(255, 58, 58, 0.72);
+    }
+
+    .tn-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.88;
+    }
+    .tn-card.is-playing .tn-img { opacity: 1; }
+    .tn-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,0,0,0.42) 0%, rgba(0,0,0,0.08) 42%, rgba(0,0,0,0.82) 100%);
+    }
+    .tn-head {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: rgba(255, 255, 255, 0.9);
+      background: rgba(14, 14, 18, 0.66);
+      backdrop-filter: blur(6px);
+      z-index: 2;
+    }
+    .tn-card.is-playing .tn-head {
+      background: linear-gradient(90deg, rgba(255, 37, 37, 0.92), rgba(220, 20, 36, 0.92));
+      color: #fff;
+    }
+    .tn-head img { width: 10px; height: 10px; }
+    .tn-foot {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      bottom: 4px;
+      text-align: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      z-index: 2;
+    }
+    .tn-lock-ico { width: 16px; height: 16px; opacity: 0.72; }
+    .tn-lock-txt { font-size: 10px; color: rgba(255, 255, 255, 0.56); font-weight: 600; }
+
+    /* Interactive Edit Handles on Node Cards (hidden in Pure Preview Mode!) */
+    .tree-canvas.is-preview-only .tn-port-out,
+    .tree-canvas.is-preview-only .tn-add-child,
+    .tree-canvas.is-preview-only .row-add-btn,
+    .tree-canvas.is-preview-only .canvas-bottom-actions {
+      display: none !important;
+    }
+
+    /* Bottom Drag-to-Connect Port */
+    .tn-port-out {
+      position: absolute;
+      left: 50%;
+      bottom: -7px;
+      transform: translateX(-50%);
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #181822;
+      border: 2px solid #f5c400;
+      box-shadow: 0 0 8px rgba(245, 196, 0, 0.6);
+      z-index: 12;
+      cursor: crosshair;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.85;
+      transition: transform 120ms ease, background 120ms ease;
+    }
+    .tn-port-out:hover { transform: translateX(-50%) scale(1.25); background: #f5c400; }
+
+    /* Quick "+ child" button on bottom-right corner */
+    .tn-add-child {
+      position: absolute;
+      right: -7px;
+      bottom: -7px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ff2525;
+      border: 1.5px solid #fff;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 13;
+      box-shadow: 0 2px 8px rgba(255, 37, 37, 0.6);
+      opacity: 0;
+      transition: opacity 120ms ease, transform 120ms ease;
+    }
+    .tn-card:hover .tn-add-child,
+    .tn-card.is-selected .tn-add-child {
+      opacity: 1;
+    }
+    .tn-add-child:hover { transform: scale(1.16); }
+
+    /* Row "+同层加点" pill */
+    .row-add-btn {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px dashed rgba(56, 189, 248, 0.65);
+      color: #7dd3fc;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 8;
+      transition: all 140ms ease;
+    }
+    .row-add-btn:hover { background: rgba(56, 189, 248, 0.34); color: #fff; transform: scale(1.1); }
+
+    /* Portal Jump Pills (Mode A: 跨层截断跳转标) */
+    .portal-pill {
+      position: absolute;
+      transform: translateX(-50%);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      z-index: 14;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: transform 140ms ease, box-shadow 140ms ease;
+    }
+    .portal-pill.is-active {
+      background: rgba(255, 37, 37, 0.24);
+      border: 1px solid rgba(255, 74, 74, 0.85);
+      color: #ffd0d0;
+      box-shadow: 0 2px 10px rgba(255, 37, 37, 0.35);
+    }
+    .portal-pill.is-explored {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      color: #f4f4f6;
+    }
+    .portal-pill.is-locked {
+      background: rgba(30, 30, 38, 0.82);
+      border: 1px dashed rgba(255, 255, 255, 0.28);
+      color: rgba(255, 255, 255, 0.62);
+    }
+    .portal-pill:hover {
+      transform: translateX(-50%) scale(1.08);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+    }
+
+    .canvas-bottom-actions {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      z-index: 10;
+    }
+    .canvas-act-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px dashed rgba(255, 255, 255, 0.26);
+      font-size: 11px;
+      font-weight: 600;
+      color: #d4d4d8;
+      white-space: nowrap;
+    }
+    .canvas-act-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    /* Home Indicator */
+    .ios-home {
+      position: absolute;
+      bottom: 7px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 134px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.72);
+      pointer-events: none;
+      z-index: 40;
+    }
+
+    /* Toast */
+    .phone-toast {
+      position: absolute;
+      top: 94px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: rgba(18, 18, 24, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #fff;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 180ms ease;
+      z-index: 50;
+    }
+    .phone-toast.is-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ========== RIGHT INSPECTOR ========== */
+    .field-row { display: flex; flex-direction: column; gap: 5px; }
+    .field-lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .field-input, .field-select {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 12px;
+      color: #fff;
+    }
+    .field-input:focus, .field-select:focus { border-color: var(--blue); }
+
+    .seg-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .seg-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #d4d4d8;
+    }
+    .seg-btn.is-active { background: var(--red); border-color: #ff6b6b; color: #fff; }
+    .seg-btn.is-active.is-exp { background: rgba(255,255,255,0.22); border-color: #fff; color: #fff; }
+    .seg-btn.is-active.is-lock { background: rgba(113,113,122,0.34); border-color: #a1a1aa; color: #f4f4f6; }
+
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .act-btn {
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #f4f4f6;
+      text-align: center;
+      transition: all 130ms ease;
+    }
+    .act-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .act-btn.is-primary { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #e0f2fe; }
+    .act-btn.is-danger { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.48); color: #fca5a5; }
+
+    .edge-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 11.5px;
+    }
+    .edge-item .e-span {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 99px;
+      background: rgba(245, 196, 0, 0.16);
+      color: #fde047;
+      flex-shrink: 0;
+    }
+    .edge-del {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .help-tip {
+      font-size: 11px;
+      line-height: 1.6;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .help-tip b { color: #f4f4f6; }
+
+    /* Mobile Responsive Drawer Mode */
+    .mob-bar { display: none; }
+    @media (max-width: 1040px) {
+      .lab-shell { grid-template-columns: 1fr; }
+      .lab-panel {
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        width: min(330px, 88vw);
+        z-index: 80;
+        transition: transform 220ms ease;
+      }
+      .lab-panel.is-left { left: 0; transform: translateX(-105%); }
+      .lab-panel.is-right { right: 0; transform: translateX(105%); }
+      .lab-panel.is-open { transform: translateX(0); }
+      .mob-bar { display: inline-flex; gap: 6px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="lab-shell">
+    <!-- LEFT PANEL: Algorithm Modes, Rule Switches, Live Metrics & Stress Presets -->
+    <aside class="lab-panel is-left" id="leftPanel">
+      <div class="brand-row">
+        <div class="brand-badge">连线</div>
+        <div>
+          <div class="brand-title">剧情树连线规则实验室</div>
+          <div class="brand-sub">自由加点 / 任意跨层连线 / 算法实测</div>
+        </div>
+      </div>
+
+      <div class="sec-card">
+        <div class="sec-head"><span>1. 跨层连线算法对比</span><small>一键切换验收</small></div>
+        <div class="mode-list" id="modeList">
+          <button type="button" class="mode-btn is-active" data-mode="portal">
+            <div class="m-top">
+              <span>方案 A · 跨层截断跳转标</span>
+              <span class="m-tag" style="background:rgba(56,189,248,0.2);color:#7dd3fc">推荐</span>
+            </div>
+            <div class="m-desc">相邻层单轨合流；跨≥2层收为玻璃跳转标（悬停/点击亮起弧线预览），两侧零飞线。</div>
+          </button>
+          <button type="button" class="mode-btn" data-mode="singleBus">
+            <div class="m-top">
+              <span>方案 B · 侧边单轨合流总线</span>
+              <span class="m-tag" style="background:rgba(52,211,153,0.2);color:#6ee7b7">不断线</span>
+            </div>
+            <div class="m-desc">所有跨层线强制合流进左右唯一 1 条干线（T口汇入），永不堆成多排电线。</div>
+          </button>
+          <button type="button" class="mode-btn" data-mode="legacy">
+            <div class="m-top">
+              <span>改造前 · 旧版多轨绕边</span>
+              <span class="m-tag" style="background:rgba(255,58,58,0.22);color:#fca5a5">录屏原貌</span>
+            </div>
+            <div class="m-desc">每条跨层线独占侧边车道 + 行间多横轨叠罗汉 + 未解锁暗线全渲染。</div>
+          </button>
+        </div>
+      </div>
+
+      <div class="sec-card">
+        <div class="sec-head"><span>2. 实时量化指标</span><small id="metricBadge">已净化</small></div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <div class="metric-val is-good" id="mSideLanes">0 道</div>
+            <div class="metric-name">两侧并行线道</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-val is-good" id="mRowTracks">1 层</div>
+            <div class="metric-name">行间最大横轨</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-val is-good" id="mCrossings">0 处</div>
+            <div class="metric-name">相邻行交叉数</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-val" id="mVisibleEdges">0 / 0</div>
+            <div class="metric-name">实绘 / 总连线</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-card">
+        <div class="sec-head"><span>3. 规则细项开关</span><small>逐条验证</small></div>
+        <div class="toggle-row">
+          <div class="toggle-lbl">
+            <span>隐藏未解锁跨层暗线</span>
+            <small>待解锁区只保留相邻主干骨架</small>
+          </div>
+          <button type="button" class="sw is-on" id="swHideLockedLong" aria-label="隐藏未解锁跨层暗线"></button>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-lbl">
+            <span>行间单轨公共汇流</span>
+            <small>相邻两行共用 1 条水平中线</small>
+          </div>
+          <button type="button" class="sw is-on" id="swSingleRowBus" aria-label="行间单轨公共汇流"></button>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-lbl">
+            <span>自动重排减少交叉</span>
+            <small>按父子重心自动调整同层顺序</small>
+          </div>
+          <button type="button" class="sw is-on" id="swAutoSort" aria-label="自动重排减少交叉"></button>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-lbl">
+            <span>全部节点设为「已解锁」</span>
+            <small>快速模拟通关全解锁压力测试</small>
+          </div>
+          <button type="button" class="sw" id="swUnlockAll" aria-label="全部节点设为已解锁"></button>
+        </div>
+      </div>
+
+      <div class="sec-card">
+        <div class="sec-head"><span>4. 极端边界压测预设</span><small>随时二次改造</small></div>
+        <div class="preset-list" id="presetList">
+          <button type="button" class="preset-btn is-active" data-preset="recordingChaos">
+            <span>① 录屏同款重灾区（16条跨层飞线）</span>
+            <small>还原视频电路板：大片待解锁 + 密集跨章跳转</small>
+          </button>
+          <button type="button" class="preset-btn" data-preset="crossMesh">
+            <span>② 3×3 全交叉乱麻网</span>
+            <small>验证「自动重排减少交叉」+「行间单轨合流」</small>
+          </button>
+          <button type="button" class="preset-btn" data-preset="wideNarrow">
+            <span>③ 8分支宽章 → 2分支窄章收束</span>
+            <small>宽区动态横拖 + 多支线汇聚主轴</small>
+          </button>
+          <button type="button" class="preset-btn" data-preset="multiJumpEnd">
+            <span>④ 四章长跨度汇聚终局（已解锁态）</span>
+            <small>第1/2/3章已解锁支线全部直跳第4章结局</small>
+          </button>
+          <button type="button" class="preset-btn" data-preset="blank">
+            <span>⑤ 空白起点（完全自由从零搭建）</span>
+            <small>仅 1 个起点，自由加分支、任意跨层连线</small>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE: Authentic Tianma 1217 iPhone 402pt Story Tree -->
+    <main class="lab-stage">
+      <div class="stage-topbar">
+        <span class="mob-bar">
+          <button type="button" class="top-pill" id="btnMobLeft">⚙ 算法/预设</button>
+          <button type="button" class="top-pill" id="btnMobRight">✏ 节点/连线</button>
+          <span class="top-sep"></span>
+        </span>
+        <button type="button" class="top-pill is-active" id="btnQuickPortal">方案A:跳转标</button>
+        <button type="button" class="top-pill" id="btnQuickBus">方案B:单轨总线</button>
+        <button type="button" class="top-pill" id="btnQuickLegacy">改造前:电路板</button>
+        <span class="top-sep"></span>
+        <button type="button" class="top-pill is-blue is-active" id="btnEditMode">编辑态:开</button>
+        <button type="button" class="top-pill" id="btnUndo">↩ 撤销</button>
+      </div>
+
+      <div class="phone-wrap" id="phoneWrap">
+        <div class="phone-frame" id="phoneFrame">
+          <div class="ios-status">
+            <div class="ios-time">9:41</div>
+            <div class="ios-island"></div>
+            <div class="ios-icons">
+              <img id="icoWifi" alt="" />
+              <img id="icoBat" alt="" />
+            </div>
+          </div>
+
+          <div class="tree-header">
+            <div class="drawer-handle"></div>
+            <div class="chap-tabs" id="chapTabs"></div>
+            <div class="tree-subbar">
+              <div class="env-badge" id="envBadge">方案A · 侧边 0 飞线</div>
+              <button type="button" class="back-cur-btn" id="btnBackCur">
+                <img id="icoBackCur" alt="" />
+                <span>回到当前</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="tree-viewport" id="treeViewport">
+            <div class="tree-canvas" id="treeCanvas">
+              <div class="tree-bg-scrim"></div>
+              <svg class="tree-svg" id="treeSvg"></svg>
+              <div id="treeDomLayer"></div>
+              <svg class="tree-svg-top" id="treeSvgTop"></svg>
+            </div>
+          </div>
+
+          <div class="phone-toast" id="phoneToast"></div>
+          <div class="ios-home"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT PANEL: Free Node & Edge Authoring Inspector -->
+    <aside class="lab-panel is-right" id="rightPanel">
+      <div class="sec-card" id="inspectorCard">
+        <div class="sec-head"><span id="inspTitle">选中节点属性</span><small id="inspSub">点击卡片编辑</small></div>
+        <div id="inspBody"></div>
+      </div>
+
+      <div class="sec-card">
+        <div class="sec-head"><span>自由搭建画布</span><small>随时扩展</small></div>
+        <div class="btn-grid-2">
+          <button type="button" class="act-btn is-primary" id="btnAddRow">+ 新增一层</button>
+          <button type="button" class="act-btn is-primary" id="btnAddChapter">+ 新建章节</button>
+        </div>
+        <div class="btn-grid-2">
+          <button type="button" class="act-btn" id="btnRandomChaos">⚡ 随机加5条跨层线</button>
+          <button type="button" class="act-btn is-danger" id="btnClearEdges">清空全部连线</button>
+        </div>
+      </div>
+
+      <div class="help-tip">
+        <b>自由连线操作指南：</b><br />
+        1. <b>任意拖线：</b>按住卡片底部<b>黄色圆点 ●</b> 拖到下方任意卡片（隔几行、跨几章都行）松手即连线。<br />
+        2. <b>快速加分支：</b>悬停卡片点右下角<b>红色 +</b> 立刻生成下一行子分支；点每行右侧<b>蓝色 +</b> 加同层节点。<br />
+        3. <b>切解锁态：</b>选中节点一键切「待解锁 / 已看 / 播放中」，实测未解锁暗线自动隐藏效果。<br />
+        4. <b>删/改连线：</b>直接点击任意连线即可单独改色或删除；悬停跳转标可亮起预览弧线。
+      </div>
+    </aside>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script>
+    (function () {
+      const A = window.TM_ASSETS;
+      const THUMBS = [
+        A.cgLampPortrait,
+        A.cgShadowPortrait,
+        A.coverMetro,
+        A.coverQuarry,
+        A.detroitStill1,
+        A.detroitStill2,
+        A.coverWolf,
+        A.coverUntilDawn,
+        A.coverDeadCity,
+        A.cgChairStill
+      ];
+
+      // Bind real Figma icons
+      document.getElementById('icoWifi').src = A.wifi;
+      document.getElementById('icoBat').src = A.battery;
+      document.getElementById('icoBackCur').src = A.backToCurrentIcon;
+      document.getElementById('treeViewport').style.backgroundImage = `url("${A.treeAmbientBg}")`;
+
+      const CARD_W = 76;
+      const CARD_H = 72;
+      const GAP_X = 16;
+      const GAP_Y = 56; // crisp vertical gap for bus/portal pills
+      const CHAP_EXTRA_Y = 54;
+      const PAD_TOP = 24;
+      const PAD_BOTTOM = 110;
+      const VP_BASE_W = 402;
+
+      const state = {
+        routingMode: 'portal', // 'portal' | 'singleBus' | 'legacy'
+        hideLockedLong: true,
+        singleRowBus: true,
+        autoSort: true,
+        unlockAll: false,
+        editMode: true,
+        preset: 'recordingChaos',
+        selectedNodeId: null,
+        selectedEdgeId: null,
+        hoveredPortalEdgeId: null,
+        chapters: [],
+        nodes: [],
+        edges: [],
+        history: [],
+        nextNodeSeq: 100,
+        nextEdgeSeq: 100
+      };
+
+      const el = {
+        phoneFrame: document.getElementById('phoneFrame'),
+        phoneWrap: document.getElementById('phoneWrap'),
+        chapTabs: document.getElementById('chapTabs'),
+        envBadge: document.getElementById('envBadge'),
+        treeViewport: document.getElementById('treeViewport'),
+        treeCanvas: document.getElementById('treeCanvas'),
+        treeSvg: document.getElementById('treeSvg'),
+        treeDomLayer: document.getElementById('treeDomLayer'),
+        treeSvgTop: document.getElementById('treeSvgTop'),
+        inspTitle: document.getElementById('inspTitle'),
+        inspSub: document.getElementById('inspSub'),
+        inspBody: document.getElementById('inspBody'),
+        phoneToast: document.getElementById('phoneToast'),
+        mSideLanes: document.getElementById('mSideLanes'),
+        mRowTracks: document.getElementById('mRowTracks'),
+        mCrossings: document.getElementById('mCrossings'),
+        mVisibleEdges: document.getElementById('mVisibleEdges'),
+        metricBadge: document.getElementById('metricBadge')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.phoneToast.textContent = msg;
+        el.phoneToast.classList.add('is-show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.phoneToast.classList.remove('is-show'), 1800);
+      }
+
+      function pushHistory() {
+        state.history.push(JSON.stringify({
+          chapters: state.chapters,
+          nodes: state.nodes,
+          edges: state.edges,
+          selectedNodeId: state.selectedNodeId,
+          selectedEdgeId: state.selectedEdgeId
+        }));
+        if (state.history.length > 35) state.history.shift();
+      }
+
+      function undo() {
+        if (!state.history.length) { showToast('没有可撤销的操作'); return; }
+        const snap = JSON.parse(state.history.pop());
+        state.chapters = snap.chapters;
+        state.nodes = snap.nodes;
+        state.edges = snap.edges;
+        state.selectedNodeId = snap.selectedNodeId;
+        state.selectedEdgeId = snap.selectedEdgeId;
+        renderAll();
+        showToast('已撤销上一步');
+      }
+
+      /* ========== 5 STRESS-TEST PRESETS ========== */
+      function buildPreset(key) {
+        const chapters = [];
+        const nodes = [];
+        const edges = [];
+        let nid = 1, eid = 1;
+        const addCh = (id, name) => chapters.push({ id, name });
+        const addN = (id, row, col, ch, title, st, ti) => {
+          nodes.push({ id, row, colOrder: col, chapterId: ch, title, state: st, thumbIdx: (ti ?? nid++) % THUMBS.length });
+        };
+        const addE = (from, to, forceState = 'auto') => {
+          if (from === to) return;
+          if (edges.some(e => e.from === from && e.to === to)) return;
+          edges.push({ id: 'e' + (eid++), from, to, forceState });
+        };
+
+        if (key === 'recordingChaos') {
+          addCh('c1', '第1章·向导');
+          addCh('c2', '第2章·入口');
+          addCh('c3', '第3章·祭祀');
+          addCh('c4', '第4章·日轮');
+          // Row 0-1 (Ch1): 1 explored -> 3 nodes (rightmost playing!)
+          addN('n1', 0, 0, 'c1', '任务误入', 'explored', 0);
+          addN('n2', 1, 0, 'c1', '潜入暗道', 'locked', 1);
+          addN('n3', 1, 1, 'c1', '询问向导', 'locked', 2);
+          addN('n4', 1, 2, 'c1', '继续前进', 'playing', 3);
+          addE('n1', 'n2'); addE('n1', 'n3'); addE('n1', 'n4');
+
+          // Row 2-4 (Ch2): all locked, dense cross-layer jumps like the video!
+          addN('n5', 2, 0, 'c2', '石门密码', 'locked', 4);
+          addN('n6', 2, 1, 'c2', '地窖钥匙', 'locked', 5);
+          addN('n7', 2, 2, 'c2', '哨塔潜行', 'locked', 6);
+          addN('n8', 3, 0, 'c2', '钟楼密室', 'locked', 7);
+          addN('n9', 3, 1, 'c2', '地下水道', 'locked', 8);
+          addN('n10', 4, 0, 'c2', '假面宴会', 'locked', 9);
+          addN('n11', 4, 1, 'c2', '伪装守卫', 'locked', 0);
+
+          // Row 5-7 (Ch3)
+          addN('n12', 5, 0, 'c3', '祭坛密令', 'locked', 1);
+          addN('n13', 5, 1, 'c3', '中断仪式', 'locked', 2);
+          addN('n14', 5, 2, 'c3', '暗中观察', 'locked', 3);
+          addN('n15', 6, 0, 'c3', '夺取圣物', 'locked', 4);
+          addN('n16', 6, 1, 'c3', '掩护撤离', 'locked', 5);
+          addN('n17', 7, 0, 'c3', '日蚀真相', 'locked', 6);
+
+          // Row 8-9 (Ch4)
+          addN('n18', 8, 0, 'c4', '黎明对峙', 'locked', 7);
+          addN('n19', 8, 1, 'c4', '孤身赴约', 'locked', 8);
+          addN('n20', 9, 0, 'c4', '终局汇流', 'locked', 9);
+
+          // Adjacent skeleton edges
+          addE('n2', 'n5'); addE('n3', 'n6'); addE('n4', 'n6'); addE('n4', 'n7');
+          addE('n5', 'n8'); addE('n6', 'n8'); addE('n6', 'n9'); addE('n7', 'n9');
+          addE('n8', 'n10'); addE('n9', 'n11'); addE('n8', 'n11');
+          addE('n10', 'n12'); addE('n10', 'n13'); addE('n11', 'n13'); addE('n11', 'n14');
+          addE('n12', 'n15'); addE('n13', 'n15'); addE('n13', 'n16'); addE('n14', 'n16');
+          addE('n15', 'n17'); addE('n16', 'n17');
+          addE('n17', 'n18'); addE('n17', 'n19');
+          addE('n18', 'n20'); addE('n19', 'n20');
+
+          // 16 CRAZY LONG-JUMP CROSS-LAYER EDGES (just like user's screen recording!)
+          addE('n4', 'n10'); // active/playing node skipping 3 rows -> visible jump!
+          addE('n2', 'n8');
+          addE('n2', 'n12');
+          addE('n3', 'n11');
+          addE('n3', 'n14');
+          addE('n5', 'n12');
+          addE('n5', 'n15');
+          addE('n6', 'n13');
+          addE('n7', 'n14');
+          addE('n7', 'n16');
+          addE('n8', 'n15');
+          addE('n9', 'n16');
+          addE('n9', 'n19');
+          addE('n10', 'n17');
+          addE('n11', 'n18');
+          addE('n12', 'n20');
+          addE('n14', 'n20');
+        } else if (key === 'crossMesh') {
+          addCh('c1', '第1章·交叉网测试');
+          addCh('c2', '第2章·收敛校验');
+          addN('m0', 0, 0, 'c1', '起点大厅', 'explored', 0);
+          // Deliberately scrambled order to show Barycenter crossing reduction!
+          addN('m1', 1, 0, 'c1', '左翼路线', 'explored', 1);
+          addN('m2', 1, 1, 'c1', '中庭路线', 'explored', 2);
+          addN('m3', 1, 2, 'c1', '右翼路线', 'explored', 3);
+
+          addN('m4', 2, 0, 'c1', '右翼后续', 'explored', 4);
+          addN('m5', 2, 1, 'c1', '左翼后续', 'playing', 5);
+          addN('m6', 2, 2, 'c1', '中庭后续', 'explored', 6);
+
+          addN('m7', 3, 0, 'c2', '中庭终局', 'explored', 7);
+          addN('m8', 3, 1, 'c2', '右翼终局', 'explored', 8);
+          addN('m9', 3, 2, 'c2', '左翼终局', 'explored', 9);
+          addN('m10', 4, 0, 'c2', '主线汇合', 'explored', 0);
+
+          addE('m0', 'm1'); addE('m0', 'm2'); addE('m0', 'm3');
+          // Crossed links!
+          addE('m1', 'm5'); addE('m1', 'm6');
+          addE('m2', 'm6'); addE('m2', 'm4');
+          addE('m3', 'm4'); addE('m3', 'm5');
+          addE('m4', 'm8'); addE('m5', 'm9'); addE('m6', 'm7');
+          addE('m5', 'm7'); addE('m6', 'm8');
+          addE('m7', 'm10'); addE('m8', 'm10'); addE('m9', 'm10');
+          // Plus 2 long skips
+          addE('m1', 'm9');
+          addE('m3', 'm8');
+        } else if (key === 'wideNarrow') {
+          addCh('c1', '第1章·8分支宽区');
+          addCh('c2', '第2章·2分支窄区');
+          addN('w0', 0, 0, 'c1', '关键分岔', 'explored', 0);
+          for (let i = 0; i < 4; i++) {
+            addN('wm' + i, 1, i, 'c1', `选项 ${i + 1}`, i === 1 ? 'explored' : (i === 3 ? 'locked' : 'explored'), i + 1);
+            addE('w0', 'wm' + i);
+          }
+          for (let i = 0; i < 8; i++) {
+            const m = Math.floor(i / 2);
+            const st = i === 3 ? 'playing' : (m === 3 || i % 3 === 1 ? 'locked' : 'explored');
+            addN('wl' + i, 2, i, 'c1', `支线 ${m + 1}-${i % 2 === 0 ? 'A' : 'B'}`, st, i + 2);
+            addE('wm' + m, 'wl' + i);
+          }
+          addN('wc1', 3, 0, 'c2', '汇入主线', 'explored', 4);
+          addN('wc2', 4, 0, 'c2', '密室暗门', 'explored', 5);
+          addN('wc3', 4, 1, 'c2', '走廊窃听', 'locked', 6);
+          addN('wc4', 5, 0, 'c2', '真相揭晓', 'explored', 7);
+          addE('wl0', 'wc1'); addE('wl2', 'wc1'); addE('wl3', 'wc1'); addE('wl4', 'wc1');
+          addE('wl6', 'wc3'); // cross-layer locked jump
+          addE('wc1', 'wc2'); addE('wc1', 'wc3');
+          addE('wc2', 'wc4'); addE('wc3', 'wc4');
+        } else if (key === 'multiJumpEnd') {
+          addCh('c1', '第1章·潜伏');
+          addCh('c2', '第2章·暴露');
+          addCh('c3', '第3章·追逃');
+          addCh('c4', '第4章·多结局');
+          addN('j0', 0, 0, 'c1', '秘密入城', 'explored', 0);
+          addN('j1', 1, 0, 'c1', '隐藏证物', 'explored', 1);
+          addN('j2', 1, 1, 'c1', '常规潜伏', 'explored', 2);
+          addN('j3', 2, 0, 'c2', '身份暴露', 'explored', 3);
+          addN('j4', 2, 1, 'c2', '反间计', 'explored', 4);
+          addN('j5', 3, 0, 'c3', '屋顶逃亡', 'explored', 5);
+          addN('j6', 3, 1, 'c3', '借刀杀人', 'playing', 6);
+          addN('j7', 4, 0, 'c4', '真结局', 'explored', 7);
+          addN('j8', 4, 1, 'c4', '暗线结局', 'explored', 8);
+          addE('j0', 'j1'); addE('j0', 'j2');
+          addE('j2', 'j3'); addE('j2', 'j4');
+          addE('j3', 'j5'); addE('j4', 'j5'); addE('j4', 'j6');
+          addE('j5', 'j7'); addE('j6', 'j7');
+          // Unlocked cross-chapter long jumps!
+          addE('j1', 'j8'); // Ch1 -> Ch4!
+          addE('j1', 'j6'); // Ch1 -> Ch3!
+          addE('j3', 'j8'); // Ch2 -> Ch4!
+          addE('j2', 'j7'); // Ch1 -> Ch4!
+        } else {
+          // Blank sandbox starting with 1 node
+          addCh('c1', '第1章·自由搭建');
+          addN('b1', 0, 0, 'c1', '剧情起点', 'playing', 0);
+        }
+
+        state.chapters = chapters;
+        state.nodes = nodes;
+        state.edges = edges;
+        state.preset = key;
+        state.selectedNodeId = nodes.find(n => n.state === 'playing')?.id || nodes[0]?.id || null;
+        state.selectedEdgeId = null;
+        state.hoveredPortalEdgeId = null;
+        state.history = [];
+        state.nextNodeSeq = 200;
+        state.nextEdgeSeq = 200;
+      }
+
+      /* ========== EDGE STATE & ACTIVE PATH DERIVATION ========== */
+      function getEffNodeState(node) {
+        if (state.unlockAll && node.state === 'locked') return 'explored';
+        return node.state;
+      }
+
+      function computeActiveEdgeSet() {
+        const activeEdges = new Set();
+        const playing = state.nodes.find(n => n.state === 'playing');
+        if (!playing) return activeEdges;
+        // Trace one clean ancestor chain back to row 0 through unlocked/explored parents
+        const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
+        let cur = playing;
+        const guard = new Set([cur.id]);
+        while (cur) {
+          const inEdges = state.edges.filter(e => e.to === cur.id && !guard.has(e.from));
+          const cand = inEdges
+            .map(e => ({ e, p: nodeMap.get(e.from) }))
+            .filter(x => x.p && getEffNodeState(x.p) !== 'locked')
+            .sort((a, b) => (cur.row - a.p.row) - (cur.row - b.p.row));
+          if (!cand.length) break;
+          activeEdges.add(cand[0].e.id);
+          cur = cand[0].p;
+          guard.add(cur.id);
+        }
+        return activeEdges;
+      }
+
+      function getEdgeVisualState(edge, nodeMap, activeSet) {
+        if (edge.forceState && edge.forceState !== 'auto') return edge.forceState;
+        if (activeSet.has(edge.id)) return 'active';
+        const fn = nodeMap.get(edge.from);
+        const tn = nodeMap.get(edge.to);
+        if (!fn || !tn) return 'locked';
+        const fs = getEffNodeState(fn);
+        const ts = getEffNodeState(tn);
+        if (fs === 'locked' || ts === 'locked') return 'locked';
+        return 'explored';
+      }
+
+      /* ========== RULE 4: BARYCENTER CROSSING-MINIMIZATION LAYOUT ========== */
+      function computeLayout() {
+        const nodeMap = new Map(state.nodes.map(n => [n.id, n]));
+        const maxRow = state.nodes.reduce((m, n) => Math.max(m, n.row), 0);
+        const rows = [];
+        for (let r = 0; r <= maxRow; r++) {
+          rows[r] = state.nodes.filter(n => n.row === r).sort((a, b) => a.colOrder - b.colOrder);
+        }
+
+        const activeSet = computeActiveEdgeSet();
+
+        // Filter visible edges first so sorting optimizes visible topology
+        const isLegacy = state.routingMode === 'legacy';
+        const hideLockedLong = !isLegacy && state.hideLockedLong;
+
+        const visibleEdges = state.edges.filter((e) => {
+          const fn = nodeMap.get(e.from);
+          const tn = nodeMap.get(e.to);
+          if (!fn || !tn || fn.row >= tn.row) return false;
+          const span = tn.row - fn.row;
+          const st = getEdgeVisualState(e, nodeMap, activeSet);
+          if (hideLockedLong && st === 'locked' && span >= 2) return false;
+          return true;
+        });
+
+        // Order within each row
+        const orderedRows = rows.map(r => [...r]);
+        if (!isLegacy && state.autoSort) {
+          // 4-pass top-down + bottom-up Barycenter sweep
+          const indexOf = () => {
+            const m = new Map();
+            orderedRows.forEach((arr) => {
+              const len = arr.length;
+              arr.forEach((n, i) => m.set(n.id, len <= 1 ? 0.5 : i / (len - 1)));
+            });
+            return m;
+          };
+          for (let iter = 0; iter < 4; iter++) {
+            // Top-down
+            for (let r = 1; r <= maxRow; r++) {
+              const pos = indexOf();
+              const arr = orderedRows[r];
+              arr.sort((a, b) => {
+                const pa = visibleEdges.filter(e => e.to === a.id).map(e => pos.get(e.from)).filter(v => v !== undefined);
+                const pb = visibleEdges.filter(e => e.to === b.id).map(e => pos.get(e.from)).filter(v => v !== undefined);
+                const ba = pa.length ? pa.reduce((s, v) => s + v, 0) / pa.length : pos.get(a.id);
+                const bb = pb.length ? pb.reduce((s, v) => s + v, 0) / pb.length : pos.get(b.id);
+                return ba - bb;
+              });
+            }
+            // Bottom-up
+            for (let r = maxRow - 1; r >= 0; r--) {
+              const pos = indexOf();
+              const arr = orderedRows[r];
+              arr.sort((a, b) => {
+                const ca = visibleEdges.filter(e => e.from === a.id).map(e => pos.get(e.to)).filter(v => v !== undefined);
+                const cb = visibleEdges.filter(e => e.from === b.id).map(e => pos.get(e.to)).filter(v => v !== undefined);
+                const ba = ca.length ? ca.reduce((s, v) => s + v, 0) / ca.length : pos.get(a.id);
+                const bb = cb.length ? cb.reduce((s, v) => s + v, 0) / cb.length : pos.get(b.id);
+                return ba - bb;
+              });
+            }
+          }
+        }
+
+        // Compute canvas width (exact formula W(N) = 92*N + 32 for N >= 5, plus gutter if legacy)
+        const maxCols = orderedRows.reduce((m, r) => Math.max(m, r.length), 1);
+        const longEdges = visibleEdges.filter(e => (nodeMap.get(e.to).row - nodeMap.get(e.from).row) >= 2);
+        const legacyExtraSide = isLegacy ? Math.min(86, Math.max(24, Math.ceil(longEdges.length / 2) * 6 + 14)) : 0;
+        const singleBusExtra = state.routingMode === 'singleBus' && longEdges.length > 0 ? 18 : 0;
+
+        const coreW = maxCols <= 4 ? VP_BASE_W : (maxCols * CARD_W + (maxCols - 1) * GAP_X + 48);
+        const canvasW = Math.max(VP_BASE_W, coreW + legacyExtraSide * 2 + singleBusExtra * 2);
+        const spineX = Math.round(canvasW / 2);
+
+        // Compute Y for each row & chapter banners
+        const positions = {};
+        const rowMeta = [];
+        const chapBanners = [];
+        let curY = PAD_TOP;
+        let lastChId = null;
+
+        for (let r = 0; r <= maxRow; r++) {
+          const arr = orderedRows[r];
+          const chId = arr[0]?.chapterId || lastChId || state.chapters[0]?.id;
+          if (chId && chId !== lastChId) {
+            const chObj = state.chapters.find(c => c.id === chId);
+            chapBanners.push({ id: chId, name: chObj?.name || chId, y: curY + 4 });
+            curY += CHAP_EXTRA_Y;
+            lastChId = chId;
+          }
+          const cnt = arr.length;
+          const gap = cnt <= 3 ? 22 : GAP_X;
+          const totalRowW = cnt > 0 ? (cnt * CARD_W + (cnt - 1) * gap) : 0;
+          const startX = Math.round(spineX - totalRowW / 2);
+          arr.forEach((n, idx) => {
+            positions[n.id] = {
+              x: startX + idx * (CARD_W + gap),
+              y: curY,
+              w: CARD_W,
+              h: CARD_H,
+              row: r,
+              idx,
+              node: n
+            };
+          });
+          rowMeta[r] = {
+            row: r,
+            y: curY,
+            endY: curY + CARD_H,
+            count: cnt,
+            rightX: cnt > 0 ? (startX + totalRowW) : (spineX + 38),
+            halfSpan: cnt <= 4 ? (VP_BASE_W / 2) : Math.max(VP_BASE_W / 2, (totalRowW + 48) / 2)
+          };
+          curY += CARD_H + GAP_Y;
+        }
+
+        const canvasH = Math.max(660, curY + PAD_BOTTOM);
+
+        // Count adjacent crossings for live metrics!
+        let crossings = 0;
+        for (let r = 0; r < maxRow; r++) {
+          const adj = visibleEdges.filter(e => nodeMap.get(e.from).row === r && nodeMap.get(e.to).row === r + 1);
+          for (let i = 0; i < adj.length; i++) {
+            const a1 = positions[adj[i].from].x, a2 = positions[adj[i].to].x;
+            for (let j = i + 1; j < adj.length; j++) {
+              const b1 = positions[adj[j].from].x, b2 = positions[adj[j].to].x;
+              if ((a1 < b1 && a2 > b2) || (a1 > b1 && a2 < b2)) crossings++;
+            }
+          }
+        }
+
+        return { nodeMap, activeSet, visibleEdges, longEdges, orderedRows, positions, rowMeta, chapBanners, canvasW, canvasH, spineX, crossings };
+      }
+
+      /* ========== ROUNDED ORTHOGONAL PATH BUILDER ========== */
+      function roundedPolyline(pts, radius = 8) {
+        if (pts.length < 2) return '';
+        // Filter collinear/duplicate points
+        const clean = [pts[0]];
+        for (let i = 1; i < pts.length; i++) {
+          const prev = clean[clean.length - 1];
+          if (Math.hypot(pts[i][0] - prev[0], pts[i][1] - prev[1]) > 0.5) clean.push(pts[i]);
+        }
+        if (clean.length < 2) return '';
+        let d = `M ${clean[0][0].toFixed(1)} ${clean[0][1].toFixed(1)}`;
+        for (let i = 1; i < clean.length - 1; i++) {
+          const p0 = clean[i - 1], p1 = clean[i], p2 = clean[i + 1];
+          const v1x = p1[0] - p0[0], v1y = p1[1] - p0[1];
+          const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+          const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+          if (l1 < 0.5 || l2 < 0.5) continue;
+          const r = Math.min(radius, l1 / 2, l2 / 2);
+          const ax = p1[0] - (v1x / l1) * r, ay = p1[1] - (v1y / l1) * r;
+          const bx = p1[0] + (v2x / l2) * r, by = p1[1] + (v2y / l2) * r;
+          d += ` L ${ax.toFixed(1)} ${ay.toFixed(1)} Q ${p1[0].toFixed(1)} ${p1[1].toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+        }
+        const last = clean[clean.length - 1];
+        d += ` L ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+        return d;
+      }
+
+      /* ========== MAIN RENDERER ========== */
+      let lastLayout = null;
+
+      function renderAll() {
+        const L = computeLayout();
+        lastLayout = L;
+
+        el.treeCanvas.style.width = `${L.canvasW}px`;
+        el.treeCanvas.style.height = `${L.canvasH}px`;
+        el.treeCanvas.classList.toggle('is-preview-only', !state.editMode);
+
+        el.treeSvg.setAttribute('width', L.canvasW);
+        el.treeSvg.setAttribute('height', L.canvasH);
+        el.treeSvgTop.setAttribute('width', L.canvasW);
+        el.treeSvgTop.setAttribute('height', L.canvasH);
+
+        // Chapter Tabs
+        const activePlaying = state.nodes.find(n => n.state === 'playing');
+        const activeChId = activePlaying?.chapterId || state.chapters[0]?.id;
+        el.chapTabs.innerHTML = state.chapters.map((ch) => {
+          const chNodes = state.nodes.filter(n => n.chapterId === ch.id);
+          const unlocked = chNodes.filter(n => getEffNodeState(n) !== 'locked').length;
+          const pct = chNodes.length ? Math.round((unlocked / chNodes.length) * 100) : 0;
+          return `
+            <button type="button" class="chap-tab ${ch.id === activeChId ? 'is-active' : ''}" data-jump-ch="${ch.id}">
+              <span>${ch.name.replace(/第\d+章·/, '')}</span>
+              <span class="chap-prog"><i style="width:${Math.max(8, pct)}%"></i></span>
+            </button>
+          `;
+        }).join('');
+        el.chapTabs.querySelectorAll('[data-jump-ch]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const ban = L.chapBanners.find(x => x.id === b.dataset.jumpCh);
+            if (ban) el.treeViewport.scrollTo({ top: Math.max(0, ban.y - 12), behavior: 'smooth' });
+          });
+        });
+
+        // Build SVG Edge Paths according to Routing Mode!
+        const prio = { locked: 1, explored: 2, active: 3 };
+        const styleOf = (st) => {
+          if (st === 'active') return { stroke: '#ff2525', width: 2.2, dash: '' };
+          if (st === 'explored') return { stroke: 'rgba(255,255,255,0.52)', width: 1.6, dash: '' };
+          return { stroke: 'rgba(255,255,255,0.28)', width: 1.4, dash: '4 4' };
+        };
+
+        const isLegacy = state.routingMode === 'legacy';
+        const useSingleRowBus = !isLegacy && state.singleRowBus;
+
+        // Partition visible edges into adjacent (span === 1) vs long (span >= 2)
+        const adjByRow = new Map();
+        const longList = [];
+        L.visibleEdges.forEach((e) => {
+          const fn = L.nodeMap.get(e.from), tn = L.nodeMap.get(e.to);
+          const span = tn.row - fn.row;
+          if (span === 1) {
+            if (!adjByRow.has(fn.row)) adjByRow.set(fn.row, []);
+            adjByRow.get(fn.row).push(e);
+          } else {
+            longList.push(e);
+          }
+        });
+
+        const drawEntries = []; // { edge, st, d }
+        const portalItems = []; // { edge, st, fp, tp, fromNode, toNode }
+        let maxRowTracks = 1;
+        let sideLaneCount = 0;
+
+        // 1. Adjacent edges (span === 1)
+        adjByRow.forEach((list, r) => {
+          const nonStraight = list.filter(e => Math.abs(L.positions[e.from].x - L.positions[e.to].x) > 2);
+          if (!useSingleRowBus && nonStraight.length > 1) {
+            maxRowTracks = Math.max(maxRowTracks, nonStraight.length);
+          }
+          let trackIdx = 0;
+          list.forEach((e) => {
+            const fp = L.positions[e.from], tp = L.positions[e.to];
+            const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
+            const x2 = tp.x + tp.w / 2, y2 = tp.y;
+            const st = getEdgeVisualState(e, L.nodeMap, L.activeSet);
+            let d;
+            if (Math.abs(x1 - x2) <= 2) {
+              d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+            } else {
+              const baseMidY = (y1 + y2) / 2;
+              let midY = baseMidY;
+              if (!useSingleRowBus && nonStraight.length > 1) {
+                const spread = Math.min(6, 30 / nonStraight.length);
+                midY = baseMidY + (trackIdx - (nonStraight.length - 1) / 2) * spread;
+                trackIdx++;
+              }
+              d = roundedPolyline([[x1, y1], [x1, midY], [x2, midY], [x2, y2]], 8);
+            }
+            drawEntries.push({ edge: e, st, d });
+          });
+        });
+
+        // 2. Long edges (span >= 2)
+        if (state.routingMode === 'portal') {
+          sideLaneCount = 0;
+          longList.forEach((e) => {
+            const fp = L.positions[e.from], tp = L.positions[e.to];
+            const st = getEdgeVisualState(e, L.nodeMap, L.activeSet);
+            portalItems.push({ edge: e, st, fp, tp, fromNode: L.nodeMap.get(e.from), toNode: L.nodeMap.get(e.to) });
+          });
+        } else if (state.routingMode === 'singleBus') {
+          // Rule 1B: AT MOST ONE left trunk & ONE right trunk!
+          const leftTrunkX = 16;
+          const rightTrunkX = L.canvasW - 16;
+          let usedL = false, usedR = false;
+          longList.forEach((e) => {
+            const fp = L.positions[e.from], tp = L.positions[e.to];
+            const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
+            const x2 = tp.x + tp.w / 2, y2 = tp.y;
+            const st = getEdgeVisualState(e, L.nodeMap, L.activeSet);
+            const avgX = (x1 + x2) / 2;
+            const goLeft = avgX < L.spineX;
+            if (goLeft) usedL = true; else usedR = true;
+            const trunkX = goLeft ? leftTrunkX : rightTrunkX;
+            const outY = y1 + 14;
+            const inY = y2 - 14;
+            const d = roundedPolyline([[x1, y1], [x1, outY], [trunkX, outY], [trunkX, inY], [x2, inY], [x2, y2]], 9);
+            drawEntries.push({ edge: e, st, d });
+          });
+          sideLaneCount = (usedL ? 1 : 0) + (usedR ? 1 : 0);
+        } else {
+          // Legacy PCB mode: EVERY long edge gets its own dedicated parallel side lane!
+          let laneL = 0, laneR = 0;
+          longList.forEach((e, idx) => {
+            const fp = L.positions[e.from], tp = L.positions[e.to];
+            const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
+            const x2 = tp.x + tp.w / 2, y2 = tp.y;
+            const st = getEdgeVisualState(e, L.nodeMap, L.activeSet);
+            const goLeft = (x1 + x2) / 2 < L.spineX ? true : (idx % 3 === 0);
+            const lane = goLeft ? laneL++ : laneR++;
+            const gutterX = goLeft ? (10 + lane * 5.5) : (L.canvasW - 10 - lane * 5.5);
+            const outY = y1 + 10 + (lane % 4) * 4.5;
+            const inY = y2 - 10 - (lane % 4) * 4.5;
+            const d = roundedPolyline([[x1, y1], [x1, outY], [gutterX, outY], [gutterX, inY], [x2, inY], [x2, y2]], 4);
+            drawEntries.push({ edge: e, st, d });
+          });
+          sideLaneCount = laneL + laneR;
+        }
+
+        // Render SVG sorted strictly by Z-priority (Locked -> Explored -> Active Red on top!)
+        drawEntries.sort((a, b) => prio[a.st] - prio[b.st]);
+        el.treeSvg.innerHTML = drawEntries.map(({ edge, st, d }) => {
+          const sty = styleOf(st);
+          const isSel = state.selectedEdgeId === edge.id;
+          return `
+            <g data-edge-id="${edge.id}">
+              <path class="edge-hit" d="${d}" fill="none" stroke="transparent" stroke-width="14" />
+              <path class="edge-vis ${st === 'active' ? 'is-active' : ''} ${isSel ? 'is-selected' : ''}" d="${d}" fill="none" stroke="${sty.stroke}" stroke-width="${sty.width}" ${sty.dash ? `stroke-dasharray="${sty.dash}"` : ''} stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          `;
+        }).join('');
+
+        // Bind edge click to select
+        el.treeSvg.querySelectorAll('[data-edge-id]').forEach((g) => {
+          g.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            state.selectedEdgeId = g.dataset.edgeId;
+            state.selectedNodeId = null;
+            renderAll();
+          });
+        });
+
+        // Build DOM Layer: Banners + Cards + Portal Pills + Row Add Buttons + Bottom Controls
+        const domParts = [];
+
+        L.chapBanners.forEach((b) => {
+          const [num, sub] = b.name.includes('·') ? b.name.split('·') : [b.name, ''];
+          domParts.push(`
+            <div class="chap-banner" style="left:${L.spineX}px;top:${b.y}px">
+              <div class="chap-banner-num">${num}</div>
+              ${sub ? `<div class="chap-banner-name">${sub}</div>` : ''}
+            </div>
+          `);
+        });
+
+        // Group outgoing & incoming portals per node so multiple jumps stack neatly!
+        const outPortals = new Map();
+        const inPortals = new Map();
+        portalItems.forEach((p) => {
+          if (!outPortals.has(p.edge.from)) outPortals.set(p.edge.from, []);
+          outPortals.get(p.edge.from).push(p);
+          if (!inPortals.has(p.edge.to)) inPortals.set(p.edge.to, []);
+          inPortals.get(p.edge.to).push(p);
+        });
+
+        // Render Cards
+        Object.values(L.positions).forEach(({ x, y, node }) => {
+          const effSt = getEffNodeState(node);
+          const isSel = state.selectedNodeId === node.id;
+          const isPortalLit = state.hoveredPortalEdgeId && (() => {
+            const pe = state.edges.find(e => e.id === state.hoveredPortalEdgeId);
+            return pe && (pe.from === node.id || pe.to === node.id);
+          })();
+          const thumb = THUMBS[node.thumbIdx % THUMBS.length];
+          const cls = `tn-card is-${effSt} ${isSel ? 'is-selected' : ''} ${isPortalLit ? 'is-portal-lit' : ''}`;
+
+          let inner;
+          if (effSt === 'locked') {
+            inner = `
+              <div class="tn-inner">
+                <img class="tn-lock-ico" src="${A.lockNodeIcon}" alt="" />
+                <div class="tn-lock-txt">待解锁</div>
+              </div>
+            `;
+          } else {
+            const head = effSt === 'playing'
+              ? `<span>播放中</span><img src="${A.equalizerIcon}" alt="" />`
+              : `<span>已看</span>`;
+            inner = `
+              <div class="tn-inner">
+                <img class="tn-img" src="${thumb}" alt="" />
+                <div class="tn-scrim"></div>
+                <div class="tn-head">${head}</div>
+                <div class="tn-foot">${node.title}</div>
+              </div>
+            `;
+          }
+
+          domParts.push(`
+            <div class="${cls}" data-node-id="${node.id}" style="left:${x}px;top:${y}px">
+              ${inner}
+              <div class="tn-port-out" data-port-from="${node.id}" title="按住拖到下方任意节点即可连线"></div>
+              <button type="button" class="tn-add-child" data-add-child="${node.id}" title="在下一行新增子分支">+</button>
+            </div>
+          `);
+        });
+
+        // Render Portal Pills (Mode A)
+        outPortals.forEach((list, nid) => {
+          const fp = L.positions[nid];
+          list.forEach((p, idx) => {
+            const chName = state.chapters.find(c => c.id === p.toNode.chapterId)?.name?.split('·')[0] || '';
+            const lbl = list.length > 1 ? `↳ ${p.toNode.title}` : `↳ 跳至 ${chName ? chName + '·' : ''}${p.toNode.title}`;
+            const px = fp.x + fp.w / 2;
+            const py = fp.y + fp.h + 6 + idx * 19;
+            domParts.push(`<div class="portal-pill is-${p.st}" data-portal-edge="${p.edge.id}" data-portal-jump="${p.edge.to}" style="left:${px}px;top:${py}px">${lbl}</div>`);
+          });
+        });
+
+        inPortals.forEach((list, nid) => {
+          const tp = L.positions[nid];
+          const p0 = list[0];
+          const lbl = list.length > 1 ? `↴ 汇入 ${list.length} 条跨层线` : `↴ 来自 ${p0.fromNode.title}`;
+          const px = tp.x + tp.w / 2;
+          const py = tp.y - 20;
+          const bestSt = list.some(x => x.st === 'active') ? 'active' : (list.some(x => x.st === 'explored') ? 'explored' : 'locked');
+          domParts.push(`<div class="portal-pill is-${bestSt}" data-portal-edge="${p0.edge.id}" data-portal-jump="${p0.edge.from}" style="left:${px}px;top:${py}px">${lbl}</div>`);
+        });
+
+        // Per-row "+加同层节点" buttons
+        L.rowMeta.forEach((rm) => {
+          const bx = Math.min(L.canvasW - 30, rm.rightX + 12);
+          const by = rm.y + Math.round((CARD_H - 24) / 2);
+          domParts.push(`<button type="button" class="row-add-btn" data-add-row-node="${rm.row}" style="left:${bx}px;top:${by}px" title="在第 ${rm.row + 1} 层新增同层节点">+</button>`);
+        });
+
+        // Bottom canvas quick add row/chapter buttons
+        domParts.push(`
+          <div class="canvas-bottom-actions" style="top:${L.canvasH - 64}px">
+            <button type="button" class="canvas-act-btn" id="canvasAddRow">+ 新增一层节点</button>
+            <button type="button" class="canvas-act-btn" id="canvasAddChap">+ 新建下一章</button>
+          </div>
+        `);
+
+        el.treeDomLayer.innerHTML = domParts.join('');
+        renderPortalPreviewArc();
+
+        // Update Live Quantitative Metrics & Badge
+        el.mSideLanes.textContent = `${sideLaneCount} 道`;
+        el.mSideLanes.className = `metric-val ${sideLaneCount === 0 ? 'is-good' : (sideLaneCount <= 2 ? 'is-warn' : 'is-bad')}`;
+
+        el.mRowTracks.textContent = `${maxRowTracks} 层`;
+        el.mRowTracks.className = `metric-val ${maxRowTracks <= 1 ? 'is-good' : (maxRowTracks <= 2 ? 'is-warn' : 'is-bad')}`;
+
+        el.mCrossings.textContent = `${L.crossings} 处`;
+        el.mCrossings.className = `metric-val ${L.crossings === 0 ? 'is-good' : (L.crossings <= 3 ? 'is-warn' : 'is-bad')}`;
+
+        el.mVisibleEdges.textContent = `${L.visibleEdges.length} / ${state.edges.length}`;
+
+        const modeName = state.routingMode === 'portal'
+          ? `方案A · 跨层标 ${portalItems.length} 个 · 侧边 0 线`
+          : (state.routingMode === 'singleBus'
+            ? `方案B · 单轨合流 · 侧边 ${sideLaneCount} 道`
+            : `改造前 · 侧边 ${sideLaneCount} 道乱线 · ${maxRowTracks} 层横轨`);
+        el.envBadge.textContent = modeName;
+        el.envBadge.className = `env-badge ${state.routingMode === 'legacy' ? 'is-legacy' : (state.routingMode === 'portal' ? 'is-narrowed' : '')}`;
+        el.metricBadge.textContent = state.routingMode === 'legacy' ? '电路板乱线' : '已净化';
+
+        bindCanvasEvents();
+        renderInspector();
+      }
+
+      /* Draw glowing dashed preview arc on top SVG when hovering a portal pill */
+      function renderPortalPreviewArc() {
+        if (!lastLayout || !state.hoveredPortalEdgeId) {
+          el.treeSvgTop.innerHTML = '';
+          return;
+        }
+        const edge = state.edges.find(e => e.id === state.hoveredPortalEdgeId);
+        if (!edge) { el.treeSvgTop.innerHTML = ''; return; }
+        const fp = lastLayout.positions[edge.from];
+        const tp = lastLayout.positions[edge.to];
+        if (!fp || !tp) { el.treeSvgTop.innerHTML = ''; return; }
+        const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
+        const x2 = tp.x + tp.w / 2, y2 = tp.y;
+        const side = (x1 + x2) / 2 < lastLayout.spineX ? -58 : 58;
+        const cx = Math.max(20, Math.min(lastLayout.canvasW - 20, (x1 + x2) / 2 + side));
+        const cy = (y1 + y2) / 2;
+        el.treeSvgTop.innerHTML = `
+          <path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" stroke-linecap="round" style="filter:drop-shadow(0 0 8px rgba(56,189,248,0.85))" />
+          <circle cx="${x1}" cy="${y1}" r="4.5" fill="#38bdf8" />
+          <circle cx="${x2}" cy="${y2}" r="4.5" fill="#f5c400" />
+        `;
+      }
+
+      /* ========== DIRECT ON-CANVAS INTERACTION (DRAG-TO-CONNECT, +BRANCH, PORTAL JUMP) ========== */
+      let dragLink = null;
+
+      function bindCanvasEvents() {
+        // Select node
+        el.treeDomLayer.querySelectorAll('[data-node-id]').forEach((card) => {
+          card.addEventListener('click', (ev) => {
+            if (ev.target.closest('[data-add-child]') || ev.target.closest('[data-port-from]')) return;
+            ev.stopPropagation();
+            state.selectedNodeId = card.dataset.nodeId;
+            state.selectedEdgeId = null;
+            renderAll();
+          });
+        });
+
+        // Quick + Child Branch
+        el.treeDomLayer.querySelectorAll('[data-add-child]').forEach((btn) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            addChildBranch(btn.dataset.addChild);
+          });
+        });
+
+        // Quick + Sibling Node in Row
+        el.treeDomLayer.querySelectorAll('[data-add-row-node]').forEach((btn) => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            addSiblingInRow(Number(btn.dataset.addRowNode));
+          });
+        });
+
+        // Drag-to-Connect from bottom yellow port ●
+        el.treeDomLayer.querySelectorAll('[data-port-from]').forEach((port) => {
+          port.addEventListener('pointerdown', (ev) => {
+            ev.stopPropagation();
+            ev.preventDefault();
+            const fromId = port.dataset.portFrom;
+            const fp = lastLayout.positions[fromId];
+            if (!fp) return;
+            dragLink = {
+              pointerId: ev.pointerId,
+              fromId,
+              fromRow: fp.row,
+              x1: fp.x + fp.w / 2,
+              y1: fp.y + fp.h,
+              hoverTargetId: null
+            };
+            port.setPointerCapture?.(ev.pointerId);
+          });
+        });
+
+        // Portal Pill Hover (preview arc!) & Click (scroll to other end + select edge!)
+        el.treeDomLayer.querySelectorAll('[data-portal-edge]').forEach((pill) => {
+          pill.addEventListener('mouseenter', () => {
+            state.hoveredPortalEdgeId = pill.dataset.portalEdge;
+            renderPortalPreviewArc();
+          });
+          pill.addEventListener('mouseleave', () => {
+            state.hoveredPortalEdgeId = null;
+            renderPortalPreviewArc();
+          });
+          pill.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const eid = pill.dataset.portalEdge;
+            const targetId = pill.dataset.portalJump;
+            state.selectedEdgeId = eid;
+            state.selectedNodeId = null;
+            state.hoveredPortalEdgeId = eid;
+            renderAll();
+            const tp = lastLayout.positions[targetId];
+            if (tp) {
+              el.treeViewport.scrollTo({
+                left: Math.max(0, tp.x + tp.w / 2 - el.treeViewport.clientWidth / 2),
+                top: Math.max(0, tp.y + tp.h / 2 - el.treeViewport.clientHeight / 2),
+                behavior: 'smooth'
+              });
+            }
+          });
+        });
+
+        document.getElementById('canvasAddRow')?.addEventListener('click', (e) => { e.stopPropagation(); addNewRow(); });
+        document.getElementById('canvasAddChap')?.addEventListener('click', (e) => { e.stopPropagation(); addNewChapter(); });
+      }
+
+      // Global pointermove / pointerup for Drag-to-Connect
+      window.addEventListener('pointermove', (ev) => {
+        if (!dragLink || ev.pointerId !== dragLink.pointerId) return;
+        const rect = el.treeCanvas.getBoundingClientRect();
+        const scaleX = rect.width / el.treeCanvas.offsetWidth || 1;
+        const scaleY = rect.height / el.treeCanvas.offsetHeight || 1;
+        const mx = (ev.clientX - rect.left) / scaleX;
+        const my = (ev.clientY - rect.top) / scaleY;
+
+        // Find hovered lower-row node
+        let hitId = null;
+        for (const p of Object.values(lastLayout.positions)) {
+          if (p.row > dragLink.fromRow && mx >= p.x - 10 && mx <= p.x + p.w + 10 && my >= p.y - 10 && my <= p.y + p.h + 10) {
+            hitId = p.node.id;
+            break;
+          }
+        }
+        if (dragLink.hoverTargetId !== hitId) {
+          el.treeDomLayer.querySelectorAll('.tn-card.is-drop-target').forEach(c => c.classList.remove('is-drop-target'));
+          if (hitId) el.treeDomLayer.querySelector(`[data-node-id="${hitId}"]`)?.classList.add('is-drop-target');
+          dragLink.hoverTargetId = hitId;
+        }
+
+        const tx = hitId ? (lastLayout.positions[hitId].x + CARD_W / 2) : mx;
+        const ty = hitId ? lastLayout.positions[hitId].y : my;
+        const midY = (dragLink.y1 + ty) / 2;
+        el.treeSvgTop.innerHTML = `
+          <path d="M ${dragLink.x1} ${dragLink.y1} C ${dragLink.x1} ${midY}, ${tx} ${midY}, ${tx} ${ty}" fill="none" stroke="${hitId ? '#f5c400' : '#ff4a4a'}" stroke-width="2.6" stroke-dasharray="6 4" stroke-linecap="round" style="filter:drop-shadow(0 0 8px rgba(245,196,0,0.8))" />
+          <circle cx="${tx}" cy="${ty}" r="5" fill="${hitId ? '#f5c400' : '#ff4a4a'}" />
+        `;
+      });
+
+      window.addEventListener('pointerup', (ev) => {
+        if (!dragLink || ev.pointerId !== dragLink.pointerId) return;
+        const dl = dragLink;
+        dragLink = null;
+        el.treeSvgTop.innerHTML = '';
+        el.treeDomLayer.querySelectorAll('.tn-card.is-drop-target').forEach(c => c.classList.remove('is-drop-target'));
+        if (dl.hoverTargetId) {
+          createEdge(dl.fromId, dl.hoverTargetId);
+        }
+      });
+
+      /* ========== GRAPH MUTATIONS ========== */
+      function addChildBranch(parentId) {
+        const p = state.nodes.find(n => n.id === parentId);
+        if (!p) return;
+        const targetRow = p.row + 1;
+        const rowNodes = state.nodes.filter(n => n.row === targetRow);
+        if (rowNodes.length >= 10) { showToast('单行最多 10 个并行分支'); return; }
+        pushHistory();
+        const nid = 'n' + (state.nextNodeSeq++);
+        const chId = rowNodes[0]?.chapterId || p.chapterId;
+        const maxCol = rowNodes.reduce((m, n) => Math.max(m, n.colOrder), -1);
+        state.nodes.push({
+          id: nid,
+          row: targetRow,
+          colOrder: maxCol + 1,
+          chapterId: chId,
+          title: `分支 ${targetRow}-${rowNodes.length + 1}`,
+          state: p.state === 'locked' ? 'locked' : 'explored',
+          thumbIdx: state.nextNodeSeq % THUMBS.length
+        });
+        state.edges.push({ id: 'e' + (state.nextEdgeSeq++), from: parentId, to: nid, forceState: 'auto' });
+        state.selectedNodeId = nid;
+        state.selectedEdgeId = null;
+        renderAll();
+        showToast(`已新增子分支（第 ${targetRow + 1} 层）`);
+      }
+
+      function addSiblingInRow(row) {
+        const rowNodes = state.nodes.filter(n => n.row === row);
+        if (rowNodes.length >= 10) { showToast('单行最多 10 个节点'); return; }
+        pushHistory();
+        const nid = 'n' + (state.nextNodeSeq++);
+        const chId = rowNodes[0]?.chapterId || state.chapters[state.chapters.length - 1]?.id || 'c1';
+        const maxCol = rowNodes.reduce((m, n) => Math.max(m, n.colOrder), -1);
+        state.nodes.push({
+          id: nid,
+          row,
+          colOrder: maxCol + 1,
+          chapterId: chId,
+          title: `节点 ${row + 1}-${rowNodes.length + 1}`,
+          state: 'explored',
+          thumbIdx: state.nextNodeSeq % THUMBS.length
+        });
+        // Auto-connect from closest parent in row - 1 if exists
+        const prevRow = state.nodes.filter(n => n.row === row - 1);
+        if (prevRow.length) {
+          state.edges.push({ id: 'e' + (state.nextEdgeSeq++), from: prevRow[prevRow.length - 1].id, to: nid, forceState: 'auto' });
+        }
+        state.selectedNodeId = nid;
+        state.selectedEdgeId = null;
+        renderAll();
+        showToast(`已在第 ${row + 1} 层添加节点`);
+      }
+
+      function addNewRow() {
+        const maxRow = state.nodes.reduce((m, n) => Math.max(m, n.row), -1);
+        const newRow = maxRow + 1;
+        pushHistory();
+        const nid = 'n' + (state.nextNodeSeq++);
+        const lastCh = state.nodes.find(n => n.row === maxRow)?.chapterId || state.chapters[state.chapters.length - 1]?.id || 'c1';
+        state.nodes.push({ id: nid, row: newRow, colOrder: 0, chapterId: lastCh, title: `新段 ${newRow + 1}`, state: 'explored', thumbIdx: state.nextNodeSeq % THUMBS.length });
+        const prev = state.nodes.filter(n => n.row === maxRow);
+        if (prev.length) state.edges.push({ id: 'e' + (state.nextEdgeSeq++), from: prev[0].id, to: nid, forceState: 'auto' });
+        state.selectedNodeId = nid;
+        renderAll();
+        el.treeViewport.scrollTo({ top: el.treeViewport.scrollHeight, behavior: 'smooth' });
+      }
+
+      function addNewChapter() {
+        const maxRow = state.nodes.reduce((m, n) => Math.max(m, n.row), -1);
+        const newRow = maxRow + 1;
+        const chNum = state.chapters.length + 1;
+        const chId = 'c' + chNum + '_' + Date.now().toString(36).slice(-3);
+        pushHistory();
+        state.chapters.push({ id: chId, name: `第${chNum}章·新篇章` });
+        const nid = 'n' + (state.nextNodeSeq++);
+        state.nodes.push({ id: nid, row: newRow, colOrder: 0, chapterId: chId, title: `第${chNum}章起点`, state: 'explored', thumbIdx: state.nextNodeSeq % THUMBS.length });
+        const prev = state.nodes.filter(n => n.row === maxRow);
+        if (prev.length) state.edges.push({ id: 'e' + (state.nextEdgeSeq++), from: prev[0].id, to: nid, forceState: 'auto' });
+        state.selectedNodeId = nid;
+        renderAll();
+        el.treeViewport.scrollTo({ top: el.treeViewport.scrollHeight, behavior: 'smooth' });
+        showToast(`已新建第 ${chNum} 章`);
+      }
+
+      function createEdge(fromId, toId) {
+        const fn = state.nodes.find(n => n.id === fromId);
+        const tn = state.nodes.find(n => n.id === toId);
+        if (!fn || !tn) return;
+        if (fn.row >= tn.row) { showToast('连线只能从上层指向下层'); return; }
+        if (state.edges.some(e => e.from === fromId && e.to === toId)) { showToast('这两个节点已经连过了'); return; }
+        pushHistory();
+        const eid = 'e' + (state.nextEdgeSeq++);
+        state.edges.push({ id: eid, from: fromId, to: toId, forceState: 'auto' });
+        state.selectedEdgeId = eid;
+        state.selectedNodeId = null;
+        renderAll();
+        const span = tn.row - fn.row;
+        showToast(span >= 2 ? `已添加跨 ${span} 层连线：${fn.title} → ${tn.title}` : `已连线：${fn.title} → ${tn.title}`);
+      }
+
+      /* ========== RIGHT INSPECTOR RENDERER ========== */
+      function renderInspector() {
+        if (state.selectedEdgeId) {
+          const edge = state.edges.find(e => e.id === state.selectedEdgeId);
+          if (!edge) { state.selectedEdgeId = null; renderInspector(); return; }
+          const fn = state.nodes.find(n => n.id === edge.from);
+          const tn = state.nodes.find(n => n.id === edge.to);
+          const span = (tn?.row ?? 0) - (fn?.row ?? 0);
+          el.inspTitle.textContent = '选中连线属性';
+          el.inspSub.textContent = span >= 2 ? `跨 ${span} 层跳转` : '相邻层直连';
+          el.inspBody.innerHTML = `
+            <div class="field-row">
+              <div class="field-lbl">连线路径</div>
+              <div style="font-size:12.5px;font-weight:700;color:#fff">${fn?.title || edge.from} → ${tn?.title || edge.to}</div>
+            </div>
+            <div class="field-row">
+              <div class="field-lbl">连线样式（测试红/白/虚层级叠加）</div>
+              <div class="seg-3" style="grid-template-columns:1fr 1fr">
+                <button type="button" class="seg-btn ${edge.forceState === 'auto' ? 'is-active is-exp' : ''}" data-ef="auto">自动推导</button>
+                <button type="button" class="seg-btn ${edge.forceState === 'active' ? 'is-active' : ''}" data-ef="active">强制红线</button>
+                <button type="button" class="seg-btn ${edge.forceState === 'explored' ? 'is-active is-exp' : ''}" data-ef="explored">强制白线</button>
+                <button type="button" class="seg-btn ${edge.forceState === 'locked' ? 'is-active is-lock' : ''}" data-ef="locked">强制虚线</button>
+              </div>
+            </div>
+            <button type="button" class="act-btn is-danger" id="btnDelEdge">删除这条连线</button>
+          `;
+          el.inspBody.querySelectorAll('[data-ef]').forEach((b) => {
+            b.addEventListener('click', () => {
+              pushHistory();
+              edge.forceState = b.dataset.ef;
+              renderAll();
+            });
+          });
+          document.getElementById('btnDelEdge').addEventListener('click', () => {
+            pushHistory();
+            state.edges = state.edges.filter(e => e.id !== edge.id);
+            state.selectedEdgeId = null;
+            renderAll();
+            showToast('已删除连线');
+          });
+          return;
+        }
+
+        const node = state.nodes.find(n => n.id === state.selectedNodeId);
+        if (!node) {
+          el.inspTitle.textContent = '未选中对象';
+          el.inspSub.textContent = '点击任意节点或连线';
+          el.inspBody.innerHTML = `<div style="font-size:12px;color:#9ca3af;line-height:1.6">点击手机画布里的任意卡片或连线，即可在此修改节点状态、跨层连线或删改分支。</div>`;
+          return;
+        }
+
+        el.inspTitle.textContent = `节点：${node.title}`;
+        el.inspSub.textContent = `第 ${node.row + 1} 层`;
+
+        const lowerNodes = state.nodes.filter(n => n.row > node.row).sort((a, b) => a.row - b.row || a.colOrder - b.colOrder);
+        const relEdges = state.edges.filter(e => e.from === node.id || e.to === node.id);
+
+        el.inspBody.innerHTML = `
+          <div class="field-row">
+            <div class="field-lbl">节点标题</div>
+            <input class="field-input" id="inpNodeTitle" value="${node.title}" maxlength="12" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">节点状态（验证未解锁暗线隐藏）</div>
+            <div class="seg-3">
+              <button type="button" class="seg-btn is-lock ${node.state === 'locked' ? 'is-active' : ''}" data-ns="locked">待解锁</button>
+              <button type="button" class="seg-btn is-exp ${node.state === 'explored' ? 'is-active' : ''}" data-ns="explored">已看</button>
+              <button type="button" class="seg-btn ${node.state === 'playing' ? 'is-active' : ''}" data-ns="playing">播放中</button>
+            </div>
+          </div>
+          <div class="btn-grid-2">
+            <button type="button" class="act-btn is-primary" id="btnInspAddChild">+ 加子分支</button>
+            <button type="button" class="act-btn" id="btnInspAddSib">+ 同层加点</button>
+          </div>
+          <div class="btn-grid-2">
+            <button type="button" class="act-btn" id="btnMoveL">← 同层左移</button>
+            <button type="button" class="act-btn" id="btnMoveR">同层右移 →</button>
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">快速连线到下方任意节点（支持跨多层）</div>
+            <div style="display:flex;gap:6px">
+              <select class="field-select" id="selConnTarget" style="flex:1">
+                ${lowerNodes.length ? lowerNodes.map(t => `<option value="${t.id}">第${t.row + 1}层 · ${t.title}（跨${t.row - node.row}层）</option>`).join('') : '<option value="">下方暂无节点</option>'}
+              </select>
+              <button type="button" class="act-btn is-primary" id="btnQuickConn" ${lowerNodes.length ? '' : 'disabled'}>连线</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">关联连线（${relEdges.length} 条）</div>
+            <div style="display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto">
+              ${relEdges.length ? relEdges.map((e) => {
+                const fn = state.nodes.find(n => n.id === e.from);
+                const tn = state.nodes.find(n => n.id === e.to);
+                const sp = (tn?.row ?? 0) - (fn?.row ?? 0);
+                return `
+                  <div class="edge-item">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fn?.title} → ${tn?.title}</span>
+                    ${sp >= 2 ? `<span class="e-span">跨${sp}层</span>` : ''}
+                    <button type="button" class="edge-del" data-del-edge="${e.id}">×</button>
+                  </div>
+                `;
+              }).join('') : '<div style="font-size:11px;color:#71717a">暂无连线</div>'}
+            </div>
+          </div>
+          <button type="button" class="act-btn is-danger" id="btnDelNode">删除此节点</button>
+        `;
+
+        document.getElementById('inpNodeTitle').addEventListener('input', (e) => {
+          node.title = e.target.value || '未命名';
+          renderAll();
+        });
+        el.inspBody.querySelectorAll('[data-ns]').forEach((b) => {
+          b.addEventListener('click', () => {
+            pushHistory();
+            const nextSt = b.dataset.ns;
+            if (nextSt === 'playing') {
+              state.nodes.forEach(n => { if (n.state === 'playing') n.state = 'explored'; });
+            }
+            node.state = nextSt;
+            renderAll();
+          });
+        });
+        document.getElementById('btnInspAddChild').addEventListener('click', () => addChildBranch(node.id));
+        document.getElementById('btnInspAddSib').addEventListener('click', () => addSiblingInRow(node.row));
+        document.getElementById('btnMoveL').addEventListener('click', () => swapSibling(node, -1));
+        document.getElementById('btnMoveR').addEventListener('click', () => swapSibling(node, 1));
+        document.getElementById('btnQuickConn').addEventListener('click', () => {
+          const tid = document.getElementById('selConnTarget').value;
+          if (tid) createEdge(node.id, tid);
+        });
+        el.inspBody.querySelectorAll('[data-del-edge]').forEach((b) => {
+          b.addEventListener('click', () => {
+            pushHistory();
+            state.edges = state.edges.filter(e => e.id !== b.dataset.delEdge);
+            renderAll();
+          });
+        });
+        document.getElementById('btnDelNode').addEventListener('click', () => {
+          if (state.nodes.length <= 1) { showToast('至少保留 1 个节点'); return; }
+          pushHistory();
+          state.nodes = state.nodes.filter(n => n.id !== node.id);
+          state.edges = state.edges.filter(e => e.from !== node.id && e.to !== node.id);
+          state.selectedNodeId = state.nodes[0]?.id || null;
+          renderAll();
+          showToast('已删除节点');
+        });
+      }
+
+      function swapSibling(node, dir) {
+        const sibs = state.nodes.filter(n => n.row === node.row).sort((a, b) => a.colOrder - b.colOrder);
+        const idx = sibs.findIndex(n => n.id === node.id);
+        const target = idx + dir;
+        if (target < 0 || target >= sibs.length) return;
+        pushHistory();
+        const tmp = sibs[idx].colOrder;
+        sibs[idx].colOrder = sibs[target].colOrder;
+        sibs[target].colOrder = tmp;
+        // Turn off autoSort temporarily if user manually reorders
+        if (state.autoSort) {
+          state.autoSort = false;
+          document.getElementById('swAutoSort').classList.remove('is-on');
+          showToast('已关闭自动排序以便手动微调位置');
+        }
+        renderAll();
+      }
+
+      /* ========== CONTROL BINDINGS ========== */
+      function setRoutingMode(mode) {
+        state.routingMode = mode;
+        document.querySelectorAll('#modeList .mode-btn').forEach(b => b.classList.toggle('is-active', b.dataset.mode === mode));
+        document.getElementById('btnQuickPortal').classList.toggle('is-active', mode === 'portal');
+        document.getElementById('btnQuickBus').classList.toggle('is-active', mode === 'singleBus');
+        document.getElementById('btnQuickLegacy').classList.toggle('is-active', mode === 'legacy');
+        renderAll();
+      }
+
+      document.querySelectorAll('#modeList .mode-btn').forEach(b => b.addEventListener('click', () => setRoutingMode(b.dataset.mode)));
+      document.getElementById('btnQuickPortal').addEventListener('click', () => setRoutingMode('portal'));
+      document.getElementById('btnQuickBus').addEventListener('click', () => setRoutingMode('singleBus'));
+      document.getElementById('btnQuickLegacy').addEventListener('click', () => setRoutingMode('legacy'));
+
+      function bindSwitch(id, key) {
+        const sw = document.getElementById(id);
+        sw.addEventListener('click', () => {
+          state[key] = !state[key];
+          sw.classList.toggle('is-on', state[key]);
+          renderAll();
+        });
+      }
+      bindSwitch('swHideLockedLong', 'hideLockedLong');
+      bindSwitch('swSingleRowBus', 'singleRowBus');
+      bindSwitch('swAutoSort', 'autoSort');
+      bindSwitch('swUnlockAll', 'unlockAll');
+
+      document.querySelectorAll('#presetList .preset-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          document.querySelectorAll('#presetList .preset-btn').forEach(x => x.classList.toggle('is-active', x === b));
+          buildPreset(b.dataset.preset);
+          renderAll();
+          scrollToCenter(false);
+          showToast(`已载入：${b.querySelector('span').textContent}`);
+        });
+      });
+
+      document.getElementById('btnEditMode').addEventListener('click', (e) => {
+        state.editMode = !state.editMode;
+        e.currentTarget.classList.toggle('is-active', state.editMode);
+        e.currentTarget.textContent = state.editMode ? '编辑态:开' : '纯视觉预览';
+        renderAll();
+      });
+
+      document.getElementById('btnUndo').addEventListener('click', undo);
+      document.getElementById('btnAddRow').addEventListener('click', addNewRow);
+      document.getElementById('btnAddChapter').addEventListener('click', addNewChapter);
+
+      document.getElementById('btnRandomChaos').addEventListener('click', () => {
+        if (state.nodes.length < 3) { showToast('请先多添加几层节点'); return; }
+        pushHistory();
+        let added = 0;
+        for (let tries = 0; tries < 60 && added < 5; tries++) {
+          const a = state.nodes[Math.floor(Math.random() * state.nodes.length)];
+          const cands = state.nodes.filter(b => b.row >= a.row + 2 && !state.edges.some(e => e.from === a.id && e.to === b.id));
+          if (!cands.length) continue;
+          const b = cands[Math.floor(Math.random() * cands.length)];
+          state.edges.push({ id: 'e' + (state.nextEdgeSeq++), from: a.id, to: b.id, forceState: 'auto' });
+          added++;
+        }
+        renderAll();
+        showToast(added ? `已随机注入 ${added} 条跨层连线，切模式对比看看！` : '当前跨层连线已接近上限');
+      });
+
+      document.getElementById('btnClearEdges').addEventListener('click', () => {
+        pushHistory();
+        state.edges = [];
+        state.selectedEdgeId = null;
+        renderAll();
+        showToast('已清空全部连线，现在可以自由拖拽重连');
+      });
+
+      function scrollToCenter(smooth = true) {
+        if (!lastLayout) return;
+        const playing = state.nodes.find(n => n.state === 'playing');
+        const pos = playing ? lastLayout.positions[playing.id] : null;
+        const left = Math.max(0, Math.round(lastLayout.spineX - el.treeViewport.clientWidth / 2));
+        const top = pos ? Math.max(0, Math.round(pos.y - 120)) : 0;
+        el.treeViewport.scrollTo({ left, top, behavior: smooth ? 'smooth' : 'auto' });
+      }
+      document.getElementById('btnBackCur').addEventListener('click', () => scrollToCenter(true));
+
+      el.treeViewport.addEventListener('click', () => {
+        state.selectedNodeId = null;
+        state.selectedEdgeId = null;
+        renderAll();
+      });
+
+      // Mobile drawer toggles
+      const leftPanel = document.getElementById('leftPanel');
+      const rightPanel = document.getElementById('rightPanel');
+      document.getElementById('btnMobLeft')?.addEventListener('click', () => {
+        rightPanel.classList.remove('is-open');
+        leftPanel.classList.toggle('is-open');
+      });
+      document.getElementById('btnMobRight')?.addEventListener('click', () => {
+        leftPanel.classList.remove('is-open');
+        rightPanel.classList.toggle('is-open');
+      });
+
+      // Responsive phone scaling on smaller desktop viewports
+      function syncPhoneScale() {
+        const w = el.phoneWrap.clientWidth - 12;
+        const h = el.phoneWrap.clientHeight - 12;
+        const s = Math.min(1, w / 402, h / 760);
+        el.phoneFrame.style.transform = s < 0.995 ? `scale(${s.toFixed(4)})` : '';
+      }
+      window.addEventListener('resize', syncPhoneScale);
+
+      // Boot!
+      buildPreset('recordingChaos');
+      renderAll();
+      syncPhoneScale();
+      setTimeout(() => scrollToCenter(false), 30);
+    })();
+  </script>
+</body>
+</html>
