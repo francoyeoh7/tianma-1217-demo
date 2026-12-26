@@ -464,6 +464,13 @@
     .edge-vis.is-active {
       filter: drop-shadow(0 0 5px rgba(255, 37, 37, 0.65));
     }
+    .edge-vis.is-dimmed {
+      opacity: 0.16 !important;
+      filter: none !important;
+    }
+    .edge-vis.is-lineage {
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.72));
+    }
 
     /* Preview arc layer on portal hover or drag-to-connect */
     .tree-svg-top {
@@ -475,14 +482,19 @@
       pointer-events: none;
     }
 
-    /* Chapter Banner (exact Figma 1217 look) */
+    /* Chapter Banner (exact Figma 1217 look with dark pill mask so lines never cut text!) */
     .chap-banner {
       position: absolute;
       transform: translateX(-50%);
       text-align: center;
-      z-index: 4;
+      z-index: 5;
       pointer-events: none;
       white-space: nowrap;
+      padding: 4px 16px;
+      border-radius: 999px;
+      background: rgba(13, 13, 18, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
     }
     .chap-banner-num {
       font-size: 11px;
@@ -679,16 +691,18 @@
     .portal-pill {
       position: absolute;
       transform: translateX(-50%);
-      padding: 2px 7px;
+      max-width: 86px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 2px 6px;
       border-radius: 999px;
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
       white-space: nowrap;
       z-index: 14;
       cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 3px;
+      display: inline-block;
+      text-align: center;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       transition: transform 140ms ease, box-shadow 140ms ease;
@@ -938,6 +952,20 @@
         <div class="sec-head"><span>3. 规则细项开关</span><small>逐条验证</small></div>
         <div class="toggle-row">
           <div class="toggle-lbl">
+            <span>曲线样式：平滑贝塞尔</span>
+            <small>关闭则用「智能分轨圆角折线」（异源永不粘连）</small>
+          </div>
+          <button type="button" class="sw" id="swBezierCurve" aria-label="平滑贝塞尔曲线"></button>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-lbl">
+            <span>选中节点轨迹溯源高亮</span>
+            <small>点选卡片高亮上下游轨迹，压暗无关线</small>
+          </div>
+          <button type="button" class="sw is-on" id="swLineageFocus" aria-label="选中节点轨迹溯源高亮"></button>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-lbl">
             <span>隐藏未解锁跨层暗线</span>
             <small>待解锁区只保留相邻主干骨架</small>
           </div>
@@ -945,10 +973,10 @@
         </div>
         <div class="toggle-row">
           <div class="toggle-lbl">
-            <span>行间单轨公共汇流</span>
-            <small>相邻两行共用 1 条水平中线</small>
+            <span>合法合流 + 智能错轨</span>
+            <small>仅同父/同子合流，异源错轨+暗底断口不粘连</small>
           </div>
-          <button type="button" class="sw is-on" id="swSingleRowBus" aria-label="行间单轨公共汇流"></button>
+          <button type="button" class="sw is-on" id="swSingleRowBus" aria-label="合法合流与智能错轨"></button>
         </div>
         <div class="toggle-row">
           <div class="toggle-lbl">
@@ -985,8 +1013,12 @@
             <span>④ 四章长跨度汇聚终局（已解锁态）</span>
             <small>第1/2/3章已解锁支线全部直跳第4章结局</small>
           </button>
+          <button type="button" class="preset-btn" data-preset="edgeCases">
+            <span>⑤ 极端边界合集（异源交叉+多跳标+6合1）</span>
+            <small>专测防伪融合、单卡多跳聚合、漏斗汇聚</small>
+          </button>
           <button type="button" class="preset-btn" data-preset="blank">
-            <span>⑤ 空白起点（完全自由从零搭建）</span>
+            <span>⑥ 空白起点（完全自由从零搭建）</span>
             <small>仅 1 个起点，自由加分支、任意跨层连线</small>
           </button>
         </div>
@@ -1110,6 +1142,8 @@
 
       const state = {
         routingMode: 'portal', // 'portal' | 'singleBus' | 'legacy'
+        useBezier: false,
+        lineageFocus: true,
         hideLockedLong: true,
         singleRowBus: true,
         autoSort: true,
@@ -1118,7 +1152,8 @@
         preset: 'recordingChaos',
         selectedNodeId: null,
         selectedEdgeId: null,
-        hoveredPortalEdgeId: null,
+        hoveredPortalEdgeIds: [],
+        flashEdgeId: null,
         chapters: [],
         nodes: [],
         edges: [],
@@ -1331,6 +1366,36 @@
           addE('j1', 'j6'); // Ch1 -> Ch3!
           addE('j3', 'j8'); // Ch2 -> Ch4!
           addE('j2', 'j7'); // Ch1 -> Ch4!
+        } else if (key === 'edgeCases') {
+          addCh('c1', '第1章·异源交叉测试');
+          addCh('c2', '第2章·单卡多跳聚合');
+          addCh('c3', '第3章·6合1漏斗汇流');
+          // Row 0-1: Pure 2x2 / 2->3 ambiguous cross (exact Fig 1 edge case!)
+          addN('ec0', 0, 0, 'c1', '起点A', 'explored', 0);
+          addN('ec1', 0, 1, 'c1', '起点B', 'explored', 1);
+          addN('ec2', 1, 0, 'c1', '支线1', 'explored', 2);
+          addN('ec3', 1, 1, 'c1', '交汇中枢', 'playing', 3);
+          addN('ec4', 1, 2, 'c1', '支线3', 'explored', 4);
+          addE('ec0', 'ec2'); addE('ec0', 'ec3'); addE('ec0', 'ec4');
+          addE('ec1', 'ec2'); addE('ec1', 'ec3');
+          // Row 2: Ch2 intermediate row (skipped by multi-portals from ec3!)
+          addN('ec5', 2, 0, 'c2', '过渡左', 'explored', 5);
+          addN('ec6', 2, 1, 'c2', '过渡右', 'explored', 6);
+          addE('ec2', 'ec5'); addE('ec3', 'ec5'); addE('ec4', 'ec6');
+          // Row 3: 6 parallel nodes funneling into 1 final node in Row 4!
+          for (let i = 0; i < 6; i++) {
+            addN('ecf' + i, 3, i, 'c3', `分路${i + 1}`, i === 2 ? 'explored' : (i === 5 ? 'locked' : 'explored'), i + 1);
+            addE(i < 3 ? 'ec5' : 'ec6', 'ecf' + i);
+          }
+          addN('ecEnd', 4, 0, 'c3', '六线汇一', 'explored', 0);
+          for (let i = 0; i < 6; i++) addE('ecf' + i, 'ecEnd');
+          // Single node ec3 jumping to 3 different distant nodes (tests Portal Aggregation = 1 pill!)
+          addE('ec3', 'ecf0');
+          addE('ec3', 'ecf4');
+          addE('ec3', 'ecEnd');
+          // Single node ecEnd receiving 3 cross-layer jumps (tests Incoming Portal Aggregation = 1 pill!)
+          addE('ec0', 'ecEnd');
+          addE('ec1', 'ecEnd');
         } else {
           // Blank sandbox starting with 1 node
           addCh('c1', '第1章·自由搭建');
@@ -1343,7 +1408,8 @@
         state.preset = key;
         state.selectedNodeId = nodes.find(n => n.state === 'playing')?.id || nodes[0]?.id || null;
         state.selectedEdgeId = null;
-        state.hoveredPortalEdgeId = null;
+        state.hoveredPortalEdgeIds = [];
+        state.flashEdgeId = null;
         state.history = [];
         state.nextNodeSeq = 200;
         state.nextEdgeSeq = 200;
@@ -1618,29 +1684,86 @@
         let maxRowTracks = 1;
         let sideLaneCount = 0;
 
-        // 1. Adjacent edges (span === 1)
+        // 1. Adjacent edges (span === 1): Star-Safe Interval Track Allocator (ZERO fake H-fusion!)
         adjByRow.forEach((list, r) => {
           const nonStraight = list.filter(e => Math.abs(L.positions[e.from].x - L.positions[e.to].x) > 2);
-          if (!useSingleRowBus && nonStraight.length > 1) {
-            maxRowTracks = Math.max(maxRowTracks, nonStraight.length);
+
+          // Pre-count fan-in per target so 3+ funnel convergence cleanly uses collector bus even in Bezier mode
+          const inDegree = new Map();
+          list.forEach(e => inDegree.set(e.to, (inDegree.get(e.to) || 0) + 1));
+
+          // Assign non-ambiguous horizontal track index via Star-Safe Interval Coloring
+          const trackMap = new Map();
+          let rowTrackCount = 1;
+          if (!isLegacy && state.singleRowBus && nonStraight.length > 0) {
+            const tracks = []; // each track: Array<{ e, minX, maxX }>
+            // Sort by parent then left-to-right so same-parent fan-outs cluster cleanly first
+            const sortedNS = [...nonStraight].sort((a, b) => {
+              const ax1 = L.positions[a.from].x, bx1 = L.positions[b.from].x;
+              if (ax1 !== bx1) return ax1 - bx1;
+              return L.positions[a.to].x - L.positions[b.to].x;
+            });
+
+            sortedNS.forEach((e) => {
+              const x1 = L.positions[e.from].x + CARD_W / 2;
+              const x2 = L.positions[e.to].x + CARD_W / 2;
+              const minX = Math.min(x1, x2), maxX = Math.max(x1, x2);
+
+              let placed = -1;
+              for (let t = 0; t < tracks.length; t++) {
+                const overlapping = tracks[t].filter(item => !(item.maxX + 8 < minX || item.minX - 8 > maxX));
+                if (overlapping.length === 0) {
+                  placed = t;
+                  break;
+                }
+                // Legally merge ONLY if ALL overlapping edges form a pure same-parent star OR pure same-child star!
+                const allSameFrom = overlapping.every(item => item.e.from === e.from);
+                const allSameTo = overlapping.every(item => item.e.to === e.to);
+                if (allSameFrom || allSameTo) {
+                  // Ensure adding e doesn't chain a different-from and different-to in the same connected cluster
+                  const cluster = [...overlapping.map(o => o.e), e];
+                  const uniqFrom = new Set(cluster.map(x => x.from)).size;
+                  const uniqTo = new Set(cluster.map(x => x.to)).size;
+                  if (uniqFrom === 1 || uniqTo === 1) {
+                    placed = t;
+                    break;
+                  }
+                }
+              }
+              if (placed === -1) {
+                placed = tracks.length;
+                tracks.push([]);
+              }
+              tracks[placed].push({ e, minX, maxX });
+              trackMap.set(e.id, placed);
+            });
+            rowTrackCount = Math.max(1, tracks.length);
+            maxRowTracks = Math.max(maxRowTracks, rowTrackCount);
+          } else if (nonStraight.length > 1) {
+            rowTrackCount = nonStraight.length;
+            maxRowTracks = Math.max(maxRowTracks, rowTrackCount);
+            nonStraight.forEach((e, idx) => trackMap.set(e.id, idx));
           }
-          let trackIdx = 0;
+
           list.forEach((e) => {
             const fp = L.positions[e.from], tp = L.positions[e.to];
             const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
             const x2 = tp.x + tp.w / 2, y2 = tp.y;
             const st = getEdgeVisualState(e, L.nodeMap, L.activeSet);
             let d;
+            const useCollectorForFunnel = (inDegree.get(e.to) || 0) >= 3;
             if (Math.abs(x1 - x2) <= 2) {
               d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+            } else if (!isLegacy && state.useBezier && !useCollectorForFunnel) {
+              // Smooth cinematic cubic S-curve (zero collinear overlap possible!)
+              const cy1 = y1 + (y2 - y1) * 0.48;
+              const cy2 = y2 - (y2 - y1) * 0.48;
+              d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${cy1.toFixed(1)}, ${x2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
             } else {
               const baseMidY = (y1 + y2) / 2;
-              let midY = baseMidY;
-              if (!useSingleRowBus && nonStraight.length > 1) {
-                const spread = Math.min(6, 30 / nonStraight.length);
-                midY = baseMidY + (trackIdx - (nonStraight.length - 1) / 2) * spread;
-                trackIdx++;
-              }
+              const tIdx = trackMap.get(e.id) || 0;
+              const step = rowTrackCount <= 1 ? 0 : Math.min(11, Math.max(5.5, (y2 - y1 - 22) / rowTrackCount));
+              const midY = baseMidY + (tIdx - (rowTrackCount - 1) / 2) * step;
               d = roundedPolyline([[x1, y1], [x1, midY], [x2, midY], [x2, y2]], 8);
             }
             drawEntries.push({ edge: e, st, d });
@@ -1694,15 +1817,34 @@
           sideLaneCount = laneL + laneR;
         }
 
-        // Render SVG sorted strictly by Z-priority (Locked -> Explored -> Active Red on top!)
-        drawEntries.sort((a, b) => prio[a.st] - prio[b.st]);
+        // Lineage Focus: dim unrelated edges when a node is selected and lineageFocus is ON
+        const focusNodeId = state.lineageFocus ? state.selectedNodeId : null;
+        const relatedEdgeIds = new Set();
+        if (focusNodeId) {
+          state.edges.forEach((e) => {
+            if (e.from === focusNodeId || e.to === focusNodeId) relatedEdgeIds.add(e.id);
+          });
+        }
+
+        // Render SVG sorted strictly by Z-priority (Locked -> Explored -> Lineage -> Active Red on top!)
+        // Include a 5px dark canvas Halo Under-Stroke on each crossing edge so trajectories cleanly pass over each other!
+        drawEntries.sort((a, b) => {
+          const la = relatedEdgeIds.has(a.edge.id) ? 1 : 0;
+          const lb = relatedEdgeIds.has(b.edge.id) ? 1 : 0;
+          if (la !== lb) return la - lb;
+          return prio[a.st] - prio[b.st];
+        });
         el.treeSvg.innerHTML = drawEntries.map(({ edge, st, d }) => {
           const sty = styleOf(st);
           const isSel = state.selectedEdgeId === edge.id;
+          const isRel = relatedEdgeIds.has(edge.id);
+          const isDim = Boolean(focusNodeId && !isRel && !isSel);
+          const useHalo = !isLegacy && !isDim;
           return `
             <g data-edge-id="${edge.id}">
+              ${useHalo ? `<path d="${d}" fill="none" stroke="#0d0d12" stroke-width="${sty.width + 3.4}" stroke-linecap="round" stroke-linejoin="round" opacity="0.88" />` : ''}
               <path class="edge-hit" d="${d}" fill="none" stroke="transparent" stroke-width="14" />
-              <path class="edge-vis ${st === 'active' ? 'is-active' : ''} ${isSel ? 'is-selected' : ''}" d="${d}" fill="none" stroke="${sty.stroke}" stroke-width="${sty.width}" ${sty.dash ? `stroke-dasharray="${sty.dash}"` : ''} stroke-linecap="round" stroke-linejoin="round" />
+              <path class="edge-vis ${st === 'active' ? 'is-active' : ''} ${isSel ? 'is-selected' : ''} ${isRel ? 'is-lineage' : ''} ${isDim ? 'is-dimmed' : ''}" d="${d}" fill="none" stroke="${sty.stroke}" stroke-width="${isRel ? sty.width + 0.6 : sty.width}" ${sty.dash ? `stroke-dasharray="${sty.dash}"` : ''} stroke-linecap="round" stroke-linejoin="round" />
             </g>
           `;
         }).join('');
@@ -1744,10 +1886,13 @@
         Object.values(L.positions).forEach(({ x, y, node }) => {
           const effSt = getEffNodeState(node);
           const isSel = state.selectedNodeId === node.id;
-          const isPortalLit = state.hoveredPortalEdgeId && (() => {
-            const pe = state.edges.find(e => e.id === state.hoveredPortalEdgeId);
+          const activePreviewIds = state.hoveredPortalEdgeIds.length
+            ? state.hoveredPortalEdgeIds
+            : (state.flashEdgeId ? [state.flashEdgeId] : []);
+          const isPortalLit = activePreviewIds.some((eid) => {
+            const pe = state.edges.find(e => e.id === eid);
             return pe && (pe.from === node.id || pe.to === node.id);
-          })();
+          });
           const thumb = THUMBS[node.thumbIdx % THUMBS.length];
           const cls = `tn-card is-${effSt} ${isSel ? 'is-selected' : ''} ${isPortalLit ? 'is-portal-lit' : ''}`;
 
@@ -1782,26 +1927,27 @@
           `);
         });
 
-        // Render Portal Pills (Mode A)
+        // Render Aggregated Portal Pills (Mode A: MAX 1 pill below & 1 pill above per card — zero vertical stacking overlap!)
         outPortals.forEach((list, nid) => {
           const fp = L.positions[nid];
-          list.forEach((p, idx) => {
-            const chName = state.chapters.find(c => c.id === p.toNode.chapterId)?.name?.split('·')[0] || '';
-            const lbl = list.length > 1 ? `↳ ${p.toNode.title}` : `↳ 跳至 ${chName ? chName + '·' : ''}${p.toNode.title}`;
-            const px = fp.x + fp.w / 2;
-            const py = fp.y + fp.h + 6 + idx * 19;
-            domParts.push(`<div class="portal-pill is-${p.st}" data-portal-edge="${p.edge.id}" data-portal-jump="${p.edge.to}" style="left:${px}px;top:${py}px">${lbl}</div>`);
-          });
+          const p0 = list[0];
+          const lbl = list.length > 1 ? `↳ 跳 ${list.length} 处` : `↳ ${p0.toNode.title}`;
+          const bestSt = list.some(x => x.st === 'active') ? 'active' : (list.some(x => x.st === 'explored') ? 'explored' : 'locked');
+          const eids = list.map(x => x.edge.id).join(',');
+          const px = fp.x + fp.w / 2;
+          const py = fp.y + fp.h + 7;
+          domParts.push(`<div class="portal-pill is-${bestSt}" data-portal-edges="${eids}" data-portal-jump="${p0.edge.to}" title="${list.map(x => '跳至 ' + x.toNode.title).join(' / ')}" style="left:${px}px;top:${py}px">${lbl}</div>`);
         });
 
         inPortals.forEach((list, nid) => {
           const tp = L.positions[nid];
           const p0 = list[0];
-          const lbl = list.length > 1 ? `↴ 汇入 ${list.length} 条跨层线` : `↴ 来自 ${p0.fromNode.title}`;
+          const lbl = list.length > 1 ? `↴ ${list.length} 处汇入` : `↴ ${p0.fromNode.title}`;
           const px = tp.x + tp.w / 2;
-          const py = tp.y - 20;
+          const py = tp.y - 21;
           const bestSt = list.some(x => x.st === 'active') ? 'active' : (list.some(x => x.st === 'explored') ? 'explored' : 'locked');
-          domParts.push(`<div class="portal-pill is-${bestSt}" data-portal-edge="${p0.edge.id}" data-portal-jump="${p0.edge.from}" style="left:${px}px;top:${py}px">${lbl}</div>`);
+          const eids = list.map(x => x.edge.id).join(',');
+          domParts.push(`<div class="portal-pill is-${bestSt}" data-portal-edges="${eids}" data-portal-jump="${p0.edge.from}" title="${list.map(x => '来自 ' + x.fromNode.title).join(' / ')}" style="left:${px}px;top:${py}px">${lbl}</div>`);
         });
 
         // Per-row "+加同层节点" buttons
@@ -1847,27 +1993,59 @@
         renderInspector();
       }
 
-      /* Draw glowing dashed preview arc on top SVG when hovering a portal pill */
+      /* Draw glowing dashed preview arcs on top SVG (supports multi-portal hover, selected-node cross-layer lineage, and hidden-edge flash!) */
       function renderPortalPreviewArc() {
-        if (!lastLayout || !state.hoveredPortalEdgeId) {
-          el.treeSvgTop.innerHTML = '';
-          return;
+        if (!lastLayout) { el.treeSvgTop.innerHTML = ''; return; }
+        const ids = new Set(state.hoveredPortalEdgeIds || []);
+        if (state.flashEdgeId) ids.add(state.flashEdgeId);
+        // When Lineage Focus is ON and a node is selected in Portal mode, also preview its visible cross-layer arcs!
+        if (state.lineageFocus && state.selectedNodeId && state.routingMode === 'portal') {
+          lastLayout.visibleEdges.forEach((e) => {
+            const fn = lastLayout.nodeMap.get(e.from), tn = lastLayout.nodeMap.get(e.to);
+            if (fn && tn && (tn.row - fn.row) >= 2 && (e.from === state.selectedNodeId || e.to === state.selectedNodeId)) {
+              ids.add(e.id);
+            }
+          });
         }
-        const edge = state.edges.find(e => e.id === state.hoveredPortalEdgeId);
-        if (!edge) { el.treeSvgTop.innerHTML = ''; return; }
-        const fp = lastLayout.positions[edge.from];
-        const tp = lastLayout.positions[edge.to];
-        if (!fp || !tp) { el.treeSvgTop.innerHTML = ''; return; }
-        const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
-        const x2 = tp.x + tp.w / 2, y2 = tp.y;
-        const side = (x1 + x2) / 2 < lastLayout.spineX ? -58 : 58;
-        const cx = Math.max(20, Math.min(lastLayout.canvasW - 20, (x1 + x2) / 2 + side));
-        const cy = (y1 + y2) / 2;
-        el.treeSvgTop.innerHTML = `
-          <path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="6 4" stroke-linecap="round" style="filter:drop-shadow(0 0 8px rgba(56,189,248,0.85))" />
-          <circle cx="${x1}" cy="${y1}" r="4.5" fill="#38bdf8" />
-          <circle cx="${x2}" cy="${y2}" r="4.5" fill="#f5c400" />
-        `;
+        if (!ids.size) { el.treeSvgTop.innerHTML = ''; return; }
+
+        const arcs = [];
+        let idx = 0;
+        ids.forEach((eid) => {
+          const edge = state.edges.find(e => e.id === eid);
+          if (!edge) return;
+          const fp = lastLayout.positions[edge.from];
+          const tp = lastLayout.positions[edge.to];
+          if (!fp || !tp) return;
+          const isFlash = eid === state.flashEdgeId;
+          const x1 = fp.x + fp.w / 2, y1 = fp.y + fp.h;
+          const x2 = tp.x + tp.w / 2, y2 = tp.y;
+          const sideSign = (x1 + x2) / 2 < lastLayout.spineX ? -1 : 1;
+          const bend = (54 + (idx % 3) * 26) * sideSign;
+          const cx = Math.max(18, Math.min(lastLayout.canvasW - 18, (x1 + x2) / 2 + bend));
+          const cy = (y1 + y2) / 2;
+          const stroke = isFlash ? '#f5c400' : '#38bdf8';
+          arcs.push(`
+            <path d="M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${stroke}" stroke-width="2.4" stroke-dasharray="6 4" stroke-linecap="round" style="filter:drop-shadow(0 0 8px rgba(56,189,248,0.85))" />
+            <circle cx="${x1}" cy="${y1}" r="4.5" fill="${stroke}" />
+            <circle cx="${x2}" cy="${y2}" r="4.5" fill="#f5c400" />
+          `);
+          idx++;
+        });
+        el.treeSvgTop.innerHTML = arcs.join('');
+      }
+
+      let flashTimer = null;
+      function flashEdgeTemporarily(eid, ms = 1800) {
+        state.flashEdgeId = eid;
+        renderPortalPreviewArc();
+        clearTimeout(flashTimer);
+        flashTimer = setTimeout(() => {
+          if (state.flashEdgeId === eid) {
+            state.flashEdgeId = null;
+            renderPortalPreviewArc();
+          }
+        }, ms);
       }
 
       /* ========== DIRECT ON-CANVAS INTERACTION (DRAG-TO-CONNECT, +BRANCH, PORTAL JUMP) ========== */
@@ -1921,23 +2099,23 @@
           });
         });
 
-        // Portal Pill Hover (preview arc!) & Click (scroll to other end + select edge!)
-        el.treeDomLayer.querySelectorAll('[data-portal-edge]').forEach((pill) => {
+        // Portal Pill Hover (preview ALL arcs!) & Click (scroll to other end + select edge!)
+        el.treeDomLayer.querySelectorAll('[data-portal-edges]').forEach((pill) => {
+          const ids = pill.dataset.portalEdges.split(',').filter(Boolean);
           pill.addEventListener('mouseenter', () => {
-            state.hoveredPortalEdgeId = pill.dataset.portalEdge;
+            state.hoveredPortalEdgeIds = ids;
             renderPortalPreviewArc();
           });
           pill.addEventListener('mouseleave', () => {
-            state.hoveredPortalEdgeId = null;
+            state.hoveredPortalEdgeIds = [];
             renderPortalPreviewArc();
           });
           pill.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            const eid = pill.dataset.portalEdge;
             const targetId = pill.dataset.portalJump;
-            state.selectedEdgeId = eid;
+            state.selectedEdgeId = ids[0] || null;
             state.selectedNodeId = null;
-            state.hoveredPortalEdgeId = eid;
+            state.hoveredPortalEdgeIds = ids;
             renderAll();
             const tp = lastLayout.positions[targetId];
             if (tp) {
@@ -2087,7 +2265,20 @@
         const tn = state.nodes.find(n => n.id === toId);
         if (!fn || !tn) return;
         if (fn.row >= tn.row) { showToast('连线只能从上层指向下层'); return; }
-        if (state.edges.some(e => e.from === fromId && e.to === toId)) { showToast('这两个节点已经连过了'); return; }
+        const existing = state.edges.find(e => e.from === fromId && e.to === toId);
+        if (existing) {
+          const isHidden = lastLayout && !lastLayout.visibleEdges.some(ve => ve.id === existing.id);
+          if (isHidden) {
+            state.selectedEdgeId = existing.id;
+            state.selectedNodeId = null;
+            renderAll();
+            flashEdgeTemporarily(existing.id, 2200);
+            showToast('该跨层线原本存在，因「未解锁隐藏规则」未显示（已闪现位置）');
+          } else {
+            showToast('这两个节点已经连过了');
+          }
+          return;
+        }
         pushHistory();
         const eid = 'e' + (state.nextEdgeSeq++);
         state.edges.push({ id: eid, from: fromId, to: toId, forceState: 'auto' });
@@ -2095,7 +2286,13 @@
         state.selectedNodeId = null;
         renderAll();
         const span = tn.row - fn.row;
-        showToast(span >= 2 ? `已添加跨 ${span} 层连线：${fn.title} → ${tn.title}` : `已连线：${fn.title} → ${tn.title}`);
+        const hiddenNow = lastLayout && !lastLayout.visibleEdges.some(ve => ve.id === eid);
+        if (hiddenNow) {
+          flashEdgeTemporarily(eid, 2200);
+          showToast(`已添跨${span}层线（因待解锁已自动隐藏，解锁后将浮现）`);
+        } else {
+          showToast(span >= 2 ? `已添加跨 ${span} 层连线：${fn.title} → ${tn.title}` : `已连线：${fn.title} → ${tn.title}`);
+        }
       }
 
       /* ========== RIGHT INSPECTOR RENDERER ========== */
@@ -2192,10 +2389,11 @@
                 const fn = state.nodes.find(n => n.id === e.from);
                 const tn = state.nodes.find(n => n.id === e.to);
                 const sp = (tn?.row ?? 0) - (fn?.row ?? 0);
+                const isHid = lastLayout && !lastLayout.visibleEdges.some(ve => ve.id === e.id);
                 return `
                   <div class="edge-item">
                     <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${fn?.title} → ${tn?.title}</span>
-                    ${sp >= 2 ? `<span class="e-span">跨${sp}层</span>` : ''}
+                    ${isHid ? `<span class="e-span" style="background:rgba(161,161,170,0.2);color:#d4d4d8">已隐藏</span>` : (sp >= 2 ? `<span class="e-span">跨${sp}层</span>` : '')}
                     <button type="button" class="edge-del" data-del-edge="${e.id}">×</button>
                   </div>
                 `;
@@ -2287,6 +2485,8 @@
           renderAll();
         });
       }
+      bindSwitch('swBezierCurve', 'useBezier');
+      bindSwitch('swLineageFocus', 'lineageFocus');
       bindSwitch('swHideLockedLong', 'hideLockedLong');
       bindSwitch('swSingleRowBus', 'singleRowBus');
       bindSwitch('swAutoSort', 'autoSort');
