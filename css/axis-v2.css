@@ -148,13 +148,13 @@
   transition: background 160ms ease;
 }
 
-/* Active Red Scrub / Paused / Tree-open Landscape state */
+/* Active Red Scrub / Paused / Tree-open Landscape state (Updated to 4px height per design spec!) */
 .tp-root.is-scrubbing .av2-seg,
 .tp-root.is-paused .av2-seg,
 .tp-root.is-holding-speed .av2-seg,
 .tp-root.is-ending .av2-seg,
 .tp-root.mode-landscape.is-tree-open .av2-seg {
-  height: 6px;
+  height: 4px;
 }
 
 .tp-root.is-scrubbing .av2-seg-fill,
@@ -165,15 +165,15 @@
   background: #ff2525;
 }
 
-/* Detail-expand focused segment: subtly thicker track & bright focus (Spec 3) */
+/* Detail-expand focused segment: subtly thicker track (6px vs 4px) & bright focus (Spec 3) */
 .av2-rail-root.is-detail .av2-seg {
   opacity: 0.42;
 }
 
 .av2-rail-root.is-detail .av2-seg.is-focused {
   opacity: 1;
-  height: 9px;
-  border-radius: 5px;
+  height: 6px;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.34);
   box-shadow: 0 0 10px rgba(255, 37, 37, 0.35);
 }
@@ -307,7 +307,7 @@
 
 .tp-root.is-scrubbing .av2-future-track,
 .tp-root.is-paused .av2-future-track {
-  height: 6px;
+  height: 4px;
 }
 
 /* Right unlocked placeholder (`····` or orange trial-locked block) pinned flush to right edge (matching original rail!) */

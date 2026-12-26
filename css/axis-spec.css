@@ -41,6 +41,42 @@
   transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1), width 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
 }
 
+/* Merged Container Bar (symmetric to stacked crescent dot: 2.5pt translucent tail edge!) */
+.tp-root.avs-enabled .av2-seg.is-merged-bar {
+  overflow: visible !important;
+  box-shadow: 2.5px 0 0 -0.5px rgba(255, 255, 255, 0.36);
+}
+
+.tp-root.avs-enabled .av2-seg.is-merged-bar .av2-seg-fill {
+  border-radius: inherit;
+}
+
+.tp-root.avs-enabled.avs-tier-colors .av2-seg.is-merged-bar[data-tier="S"] {
+  box-shadow: 2.5px 0 0 -0.5px rgba(56, 189, 248, 0.45);
+}
+
+.tp-root.avs-enabled.avs-tier-colors .av2-seg.is-merged-bar[data-tier="M"] {
+  box-shadow: 2.5px 0 0 -0.5px rgba(245, 196, 0, 0.45);
+}
+
+.tp-root.avs-enabled.avs-tier-colors .av2-seg.is-merged-bar[data-tier="L"] {
+  box-shadow: 2.5px 0 0 -0.5px rgba(255, 58, 58, 0.48);
+}
+
+/* Preview card merged badge */
+.avs-preview-merged {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(245, 196, 0, 0.18);
+  border: 0.5px solid rgba(245, 196, 0, 0.58);
+  color: #fde047;
+}
+
 /* Optional S / M / L Tier Color Visualization Mode (Console Toggle) */
 .tp-root.avs-tier-colors .av2-seg[data-tier="S"] {
   background: rgba(56, 189, 248, 0.34);
@@ -182,28 +218,10 @@
   z-index: -1;
 }
 
-/* Optional subtle cluster count micro-pill above cluster dots when HUD is enabled */
-.avs-cluster-tag {
-  position: absolute;
-  bottom: calc(100% + 5px);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(34, 28, 12, 0.9);
-  border: 0.5px solid rgba(245, 196, 0, 0.52);
-  color: #f5c400;
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1.15;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 150ms ease;
-}
-
-.tp-root.avs-hud-on .av2-rail-root.is-overview .avs-dot.is-cluster .avs-cluster-tag {
-  opacity: 1;
+/* Cluster count micro-pills removed per UI spec (clean pure crescent icon only!) */
+.avs-cluster-tag,
+.avs-preview-merged {
+  display: none !important;
 }
 
 /* Magnetic Snapped Branch Dot: 9pt solid red + white ring + red halo (Spec 1 & Ref Image 2) */

@@ -21,10 +21,12 @@
   'use strict';
 
   const SEG_GAP = 2;
+  const GLOBAL_MIN_P = 14; // Single global minimum floor in portrait (14pt)
+  const GLOBAL_MIN_L = 20; // Single global minimum floor in landscape (20pt)
   const TIER_SPEC = {
-    S: { key: 'S', label: 'S档', maxT: 45,       w: 1.0, pB: 28, pMin: 14, lB: 44,  lMin: 20, s3w: 1.0 },
-    M: { key: 'M', label: 'M档', maxT: 180,      w: 2.0, pB: 56, pMin: 22, lB: 88,  lMin: 32, s3w: 1.5 },
-    L: { key: 'L', label: 'L档', maxT: Infinity, w: 3.5, pB: 98, pMin: 32, lB: 154, lMin: 48, s3w: 2.2 }
+    S: { key: 'S', label: 'S档', maxT: 45,       w: 1.0, pB: 28, lB: 44 },
+    M: { key: 'M', label: 'M档', maxT: 180,      w: 2.0, pB: 56, lB: 88 },
+    L: { key: 'L', label: 'L档', maxT: Infinity, w: 3.5, pB: 98, lB: 154 }
   };
 
   function classifyTier(fullDur) {
@@ -65,8 +67,8 @@
       desc: '第1章连续 6 个极密分支合并为单簇，靠近触发 5 点焦点鱼眼波浪展开'
     },
     extreme30: {
-      name: '⑤ 极端超长 30 段',
-      desc: '触发第3阶段宽度分配：锁死当前段+近5段保底宽，远端历史段柔性压窄至4pt并聚簇'
+      name: '⑤ 超多段合并容器',
+      desc: '超过单屏下限容量（竖>20/横>36）→ 同章自动合并容器（带叠影尾边），停顿0.5s拆开查看小段'
     },
     underScreen: {
       name: '⑥ 未超单屏·从头生长',
@@ -251,7 +253,8 @@
         );
       }
     } else if (preset === 'extreme30') {
-      // 30 segments across 5 chapters (ΣMin_i > L_avail -> triggers Stage 3!)
+      // Ultra-many segments exceeding single-screen global floor (30 segs portrait > 20; 46 segs landscape > 36)
+      // Triggers Stage 3 SAME-CHAPTER CONTAINER MERGING + stacked tail edges + dwell-to-unmerge!
       const durs30 = [
         15, 18, 92, 14, 16, 220,
         12, 15, 78, 18, 14, 108,
@@ -259,10 +262,16 @@
         15, 18, 96, 14, 16, 195,
         24, 68, 18, 102, 210, 88
       ];
-      plan = durs30.map((dur, idx) => ({
-        ci: Math.min(4, Math.floor(idx / 6)),
+      const dursLandExtra = [
+        14, 16, 12, 15, 86, 18, 14, 110,
+        15, 13, 195, 16, 14, 92, 120, 96
+      ];
+      const activeDurs = isLand ? durs30.concat(dursLandExtra) : durs30;
+      const chapCount = 5;
+      plan = activeDurs.map((dur, idx) => ({
+        ci: Math.min(chapCount - 1, Math.floor((idx * chapCount) / activeDurs.length)),
         dur,
-        branch: idx < 29 && (idx % 2 === 0 || dur <= 20)
+        branch: idx < activeDurs.length - 1 && (idx % 2 === 0 || dur <= 20)
       }));
     } else if (preset === 'underScreen') {
       // Stage 1: Only 3 segments, ΣB_i <= L_avail; 3rd segment actively growing at 28% watched!
@@ -459,7 +468,9 @@
           previewHintEl: null,
           lastAllocStage: 2,
           lastClusterCount: 0,
-          lastFisheyeActive: false
+          lastMergedGroupCount: 0,
+          lastFisheyeActive: false,
+          expandedGroupRange: null // [startSegIdx, endSegIdx] when dwelling inside a merged container
         };
       }
       return this._avs;
@@ -485,7 +496,7 @@
       if (!avs.previewMetaEl) {
         const meta = document.createElement('div');
         meta.className = 'avs-preview-meta';
-        meta.innerHTML = '<span class="avs-preview-ch"></span><span class="avs-preview-title"></span><span class="avs-preview-tier"></span>';
+        meta.innerHTML = '<span class="avs-preview-ch"></span><span class="avs-preview-title"></span><span class="avs-preview-merged" hidden></span><span class="avs-preview-tier"></span>';
         const syn = this.el.scrubSynopsis;
         if (syn && syn.parentElement) {
           syn.parentElement.insertBefore(meta, syn);
@@ -579,6 +590,7 @@
         const av2 = this._ensureAv2();
         av2.mode = 'normal';
         av2.detailIdx = null;
+        avs.expandedGroupRange = null;
         av2.snappedBranchId = null;
         av2.domSig = '';
         avs.activeClusterId = null;
@@ -614,138 +626,169 @@
       };
     }
 
-    /* ========== MODULE 2: 3-STAGE OVERVIEW WIDTH ALLOCATOR ========== */
-    _specAllocateOverviewWidths(segs, frontierX, targetTotal, isPortrait) {
-      const avs = this._ensureAvs();
-      const totalGaps = Math.max(0, (segs.length - 1) * SEG_GAP);
-      const budget = Math.max(36, frontierX - totalGaps);
-
-      // Pure linear A/B comparison mode (1:60 before redesign)
-      if (avs.templateMode === 'linear') {
-        const totalDur = Math.max(0.5, segs.reduce((a, s) => a + s.watchedDur, 0));
-        const rawW = segs.map(s => Math.max(2, (s.watchedDur / totalDur) * budget));
-        const sumRaw = rawW.reduce((a, b) => a + b, 0);
-        const widths = sumRaw > budget ? rawW.map(w => (w / sumRaw) * budget) : rawW;
-        return { widths, stage: 0, isOverflow: segs.length > 3 };
-      }
-
-      // 3-Tier S/M/L Quantitative Container Template Allocator (1 : 2 : 3.5)
-      const tiers = segs.map(s => classifyTier(s.fullDur));
-      const baseW = segs.map((s, i) => {
-        const t = tiers[i];
-        const bFull = isPortrait ? t.pB : t.lB;
-        if (s.isFrontier) {
-          const frac = Math.max(0, Math.min(1, s.watchedDur / Math.max(1, s.fullDur)));
+    /* ========== MODULE 2: 3-STAGE FIXED TEMPLATE + UNIFIED CONTAINER MERGE ALLOCATOR ========== */
+    _specScaleGroupWidths(groups, budget, isPortrait) {
+      const minFloor = isPortrait ? GLOBAL_MIN_P : GLOBAL_MIN_L;
+      const baseW = groups.map((g) => {
+        const bFull = isPortrait ? g.tier.pB : g.tier.lB;
+        if (g.isFrontier) {
+          const frac = Math.max(0, Math.min(1, g.watchedDur / Math.max(1, g.fullDur)));
           return Math.max(6, bFull * frac);
         }
         return bFull;
       });
-      const minW = segs.map((s, i) => {
-        const t = tiers[i];
-        const mFull = isPortrait ? t.pMin : t.lMin;
-        return s.isFrontier ? Math.min(mFull, baseW[i]) : mFull;
+      const minW = groups.map((g, i) => g.isFrontier ? Math.min(minFloor, baseW[i]) : minFloor);
+      const weights = groups.map((g) => {
+        const w = g.tier.w;
+        return g.isFrontier ? w * Math.max(0.15, Math.min(1, g.watchedDur / Math.max(1, g.fullDur))) : w;
       });
 
+      const widths = new Array(groups.length).fill(0);
+      const locked = new Array(groups.length).fill(false);
+      let remBudget = budget;
+      let remW = weights.reduce((a, b) => a + b, 0);
+
+      for (let iter = 0; iter < groups.length; iter++) {
+        let changed = false;
+        for (let i = 0; i < groups.length; i++) {
+          if (locked[i]) continue;
+          const ideal = remW > 0 ? (weights[i] / remW) * remBudget : minW[i];
+          if (ideal < minW[i]) {
+            widths[i] = minW[i];
+            locked[i] = true;
+            remBudget -= minW[i];
+            remW -= weights[i];
+            changed = true;
+          } else if (ideal > baseW[i]) {
+            widths[i] = baseW[i];
+            locked[i] = true;
+            remBudget -= baseW[i];
+            remW -= weights[i];
+            changed = true;
+          }
+        }
+        if (!changed) break;
+      }
+      for (let i = 0; i < groups.length; i++) {
+        if (!locked[i]) {
+          const ideal = remW > 0 ? (weights[i] / remW) * remBudget : minW[i];
+          widths[i] = Math.max(minW[i], Math.min(baseW[i], ideal));
+        }
+      }
+      const totalNow = widths.reduce((a, b) => a + b, 0);
+      if (totalNow > 0 && Math.abs(totalNow - budget) > 0.15) {
+        const s = budget / totalNow;
+        for (let i = 0; i < widths.length; i++) widths[i] *= s;
+      }
+      return widths;
+    }
+
+    _specAllocateOverviewGroups(segs, frontierX, isPortrait) {
+      const avs = this._ensureAvs();
+      const minFloor = isPortrait ? GLOBAL_MIN_P : GLOBAL_MIN_L;
+
+      const makeUnit = (s, i) => ({
+        gid: `g_${i}`,
+        segIndices: [i],
+        chapter: s.node?.chapter || 'ch0',
+        crossChapter: false,
+        fullDur: s.fullDur,
+        watchedDur: s.watchedDur,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        isFrontier: s.isFrontier,
+        tier: classifyTier(s.fullDur),
+        mergedCount: 1
+      });
+
+      // Pure linear A/B comparison mode (1:60 before redesign, never merges)
+      if (avs.templateMode === 'linear') {
+        const groups = segs.map(makeUnit);
+        const budget = Math.max(36, frontierX - Math.max(0, (groups.length - 1) * SEG_GAP));
+        const totalDur = Math.max(0.5, segs.reduce((a, s) => a + s.watchedDur, 0));
+        const rawW = segs.map(s => Math.max(2, (s.watchedDur / totalDur) * budget));
+        const sumRaw = rawW.reduce((a, b) => a + b, 0);
+        const widths = sumRaw > budget ? rawW.map(w => (w / sumRaw) * budget) : rawW;
+        return { groups, widths, stage: 0, isOverflow: segs.length > 3, mergedGroupCount: 0 };
+      }
+
+      // 1 Fixed Template Width per Tier (S: 28/44, M: 56/88, L: 98/154)
+      const unitGroups = segs.map(makeUnit);
+      const baseW = unitGroups.map((g) => {
+        const bFull = isPortrait ? g.tier.pB : g.tier.lB;
+        if (g.isFrontier) {
+          const frac = Math.max(0, Math.min(1, g.watchedDur / Math.max(1, g.fullDur)));
+          return Math.max(6, bFull * frac);
+        }
+        return bFull;
+      });
+      const unitBudget = Math.max(36, frontierX - Math.max(0, (unitGroups.length - 1) * SEG_GAP));
       const sumBase = baseW.reduce((a, b) => a + b, 0);
-      const sumMin = minW.reduce((a, b) => a + b, 0);
 
-      // STAGE 1: Under single screen (ΣB_i <= L_avail) -> exact B_i, frontier grows smoothly without spoiling!
-      if (sumBase <= budget + 0.5) {
-        return { widths: baseW, stage: 1, isOverflow: false };
+      // STAGE 1: Under single screen (ΣB_i <= L_avail) -> exact single fixed template length!
+      if (sumBase <= unitBudget + 0.5) {
+        return { groups: unitGroups, widths: baseW, stage: 1, isOverflow: false, mergedGroupCount: 0 };
       }
 
-      // STAGE 2: Standard overflow (ΣB_i > L_avail && ΣMin_i <= L_avail) -> water-filling by 1 : 2 : 3.5 weights!
-      if (sumMin <= budget + 0.5) {
-        const weights = segs.map((s, i) => {
-          const w = tiers[i].w;
-          if (s.isFrontier) {
-            const frac = Math.max(0.15, Math.min(1, s.watchedDur / Math.max(1, s.fullDur)));
-            return w * frac;
-          }
-          return w;
-        });
-        const widths = new Array(segs.length).fill(0);
-        const locked = new Array(segs.length).fill(false);
-        let remBudget = budget;
-        let remW = weights.reduce((a, b) => a + b, 0);
+      // STAGE 2: Overflow, but scaling all containers down to GLOBAL minFloor (14pt/20pt) fits on 1 screen!
+      const unitMinSum = unitGroups.reduce((acc, g, i) => acc + (g.isFrontier ? Math.min(minFloor, baseW[i]) : minFloor), 0);
+      if (unitMinSum <= unitBudget + 0.5) {
+        const widths = this._specScaleGroupWidths(unitGroups, unitBudget, isPortrait);
+        return { groups: unitGroups, widths, stage: 2, isOverflow: true, mergedGroupCount: 0 };
+      }
 
-        for (let iter = 0; iter < segs.length; iter++) {
-          let changed = false;
-          for (let i = 0; i < segs.length; i++) {
-            if (locked[i]) continue;
-            const ideal = remW > 0 ? (weights[i] / remW) * remBudget : minW[i];
-            if (ideal < minW[i]) {
-              widths[i] = minW[i];
-              locked[i] = true;
-              remBudget -= minW[i];
-              remW -= weights[i];
-              changed = true;
-            } else if (ideal > baseW[i]) {
-              widths[i] = baseW[i];
-              locked[i] = true;
-              remBudget -= baseW[i];
-              remW -= weights[i];
-              changed = true;
-            }
-          }
-          if (!changed) break;
-        }
-        for (let i = 0; i < segs.length; i++) {
-          if (!locked[i]) {
-            const ideal = remW > 0 ? (weights[i] / remW) * remBudget : minW[i];
-            widths[i] = Math.max(minW[i], Math.min(baseW[i], ideal));
+      // STAGE 3: Too many segments even at global minFloor -> SAME-CHAPTER CONTAINER MERGING (symmetric to dot clustering!)
+      const groups = unitGroups.slice();
+      const canFit = () => {
+        const gaps = Math.max(0, (groups.length - 1) * SEG_GAP);
+        const minSum = groups.reduce((acc, g) => acc + (g.isFrontier ? Math.min(minFloor, Math.max(6, (isPortrait ? g.tier.pB : g.tier.lB) * (g.watchedDur / Math.max(1, g.fullDur)))) : minFloor), 0);
+        return minSum + gaps <= frontierX + 0.25;
+      };
+
+      while (groups.length > 1 && !canFit()) {
+        // Priority 3a: same-chapter non-frontier shortest pair -> 3b: same-chapter incl. frontier -> 3c: cross-chapter fallback
+        let bestK = -1;
+        let bestDur = Infinity;
+        let bestPass = 99;
+
+        for (let k = 0; k < groups.length - 1; k++) {
+          const a = groups[k];
+          const b = groups[k + 1];
+          const sameCh = !a.crossChapter && !b.crossChapter && a.chapter === b.chapter;
+          const touchesFrontier = a.isFrontier || b.isFrontier;
+          const pass = sameCh ? (touchesFrontier ? 2 : 1) : 3;
+          const combinedDur = a.fullDur + b.fullDur;
+          if (pass < bestPass || (pass === bestPass && combinedDur < bestDur)) {
+            bestPass = pass;
+            bestDur = combinedDur;
+            bestK = k;
           }
         }
-        // Normalize tiny rounding error so Σwidths === budget strictly
-        const totalNow = widths.reduce((a, b) => a + b, 0);
-        if (totalNow > 0 && Math.abs(totalNow - budget) > 0.2) {
-          const scale = budget / totalNow;
-          for (let i = 0; i < widths.length; i++) widths[i] *= scale;
-        }
-        return { widths, stage: 2, isOverflow: true };
+        if (bestK < 0) break;
+        const a = groups[bestK];
+        const b = groups[bestK + 1];
+        const mergedFull = a.fullDur + b.fullDur;
+        const mergedWatched = a.watchedDur + b.watchedDur;
+        const merged = {
+          gid: a.gid,
+          segIndices: a.segIndices.concat(b.segIndices),
+          chapter: a.chapter,
+          crossChapter: a.crossChapter || b.crossChapter || (a.chapter !== b.chapter),
+          fullDur: mergedFull,
+          watchedDur: mergedWatched,
+          startTime: a.startTime,
+          endTime: b.endTime,
+          isFrontier: a.isFrontier || b.isFrontier,
+          tier: classifyTier(mergedFull),
+          mergedCount: a.segIndices.length + b.segIndices.length
+        };
+        groups.splice(bestK, 2, merged);
       }
 
-      // STAGE 3: Extreme long (ΣMin_i > L_avail, e.g. 25–30+ segs)
-      // Lock current segment + recent 5 segments at full Min_i; compress earlier history by 1 : 1.5 : 2.2 down to 4pt floor!
-      const curIdx = this._av2ResolveTotal(targetTotal, segs).segIdx;
-      const protectedSet = new Set();
-      const widths = new Array(segs.length).fill(0);
-      const recentStart = Math.max(0, segs.length - 6);
-      const priorityList = [curIdx];
-      for (let i = segs.length - 1; i >= recentStart; i--) {
-        if (i !== curIdx) priorityList.push(i);
-      }
-      let used = 0;
-      const unprotectedMinReserve = (segs.length - Math.min(segs.length, priorityList.length)) * 4;
-      const maxProtBudget = Math.max(budget * 0.45, budget - unprotectedMinReserve);
-      for (const idx of priorityList) {
-        if (used + minW[idx] <= maxProtBudget) {
-          protectedSet.add(idx);
-          widths[idx] = minW[idx];
-          used += minW[idx];
-        }
-      }
-
-      const earlyIndices = [];
-      for (let i = 0; i < segs.length; i++) {
-        if (!protectedSet.has(i)) earlyIndices.push(i);
-      }
-      const earlyBudget = Math.max(earlyIndices.length * 4, budget - used);
-      const sumEarlyW = earlyIndices.reduce((a, i) => a + tiers[i].s3w, 0);
-      const earlyFloor = Math.min(4, earlyBudget / Math.max(1, earlyIndices.length));
-      let earlyUsed = 0;
-      earlyIndices.forEach((i) => {
-        const w = Math.max(earlyFloor, sumEarlyW > 0 ? (tiers[i].s3w / sumEarlyW) * earlyBudget : earlyFloor);
-        widths[i] = w;
-        earlyUsed += w;
-      });
-      // Normalize strictly to budget so rail NEVER overflows!
-      const grandTotal = widths.reduce((a, b) => a + b, 0);
-      if (grandTotal > 0 && Math.abs(grandTotal - budget) > 0.1) {
-        const ratio = budget / grandTotal;
-        for (let i = 0; i < widths.length; i++) widths[i] *= ratio;
-      }
-      return { widths, stage: 3, isOverflow: true };
+      const finalBudget = Math.max(36, frontierX - Math.max(0, (groups.length - 1) * SEG_GAP));
+      const widths = this._specScaleGroupWidths(groups, finalBudget, isPortrait);
+      const mergedGroupCount = groups.filter(g => g.mergedCount > 1).length;
+      return { groups, widths, stage: 3, isOverflow: true, mergedGroupCount };
     }
 
     /* ========== MODULE 1: O(N) GREEDY SAME-CHAPTER CLUSTERING ========== */
@@ -919,7 +962,7 @@
       return { widths, fisheyeFocusIdx: focusM, fisheyeActive: useFisheye };
     }
 
-    /* ========== OVERRIDDEN LAYOUT ENGINE ========== */
+    /* ========== OVERRIDDEN LAYOUT ENGINE (UNIFIED MERGED CONTAINERS + CLUSTERED DOTS) ========== */
     _av2ComputeLayout(mode, detailIdx, vpW, segs, targetTotal, furthestTotal, customDetailOffset = null, anchorThumbScreenX = null) {
       const avs = this._ensureAvs();
       const params = this._specParams();
@@ -929,11 +972,37 @@
       const rightReserve = isTrialLocked ? (isPortrait ? 76 : 126) : 33;
       const frontierX = Math.max(80, safeVpW - rightReserve);
 
-      // 1. Allocate base overview widths using 3-Stage S/M/L Template Allocator (or pure linear A/B)
-      const alloc = this._specAllocateOverviewWidths(segs, frontierX, targetTotal, isPortrait);
+      // 1. Allocate base overview containers (Stage 1 fixed -> Stage 2 scale to 14/20pt -> Stage 3 same-chapter merge!)
+      const alloc = this._specAllocateOverviewGroups(segs, frontierX, isPortrait);
       avs.lastAllocStage = alloc.stage;
-      const ovBaseWidths = alloc.widths;
+      avs.lastMergedGroupCount = alloc.mergedGroupCount || 0;
       const isOverflow = alloc.isOverflow;
+
+      // Expand alloc.groups into per-segment reference widths (for normal zero-jump & proximity un-merge math)
+      const ovUnitWidths = new Array(segs.length).fill(0);
+      alloc.groups.forEach((g, gi) => {
+        const gw = alloc.widths[gi];
+        const sumD = Math.max(0.5, g.segIndices.reduce((a, si) => a + segs[si].watchedDur, 0));
+        g.segIndices.forEach((si) => {
+          ovUnitWidths[si] = Math.max(2, gw * (segs[si].watchedDur / sumD));
+        });
+      });
+
+      // Helper: map any timestamp to overview screen X (zero-jump anchor for normal playback)
+      const ovTimeToScreenX = (t) => {
+        let c = 0;
+        for (let gi = 0; gi < alloc.groups.length; gi++) {
+          if (gi > 0) c += SEG_GAP;
+          const g = alloc.groups[gi];
+          const w = alloc.widths[gi];
+          if (t <= g.endTime + 0.001 || gi === alloc.groups.length - 1) {
+            const frac = g.watchedDur > 0 ? Math.max(0, Math.min(1, (t - g.startTime) / g.watchedDur)) : 0;
+            return c + w * frac;
+          }
+          c += w;
+        }
+        return frontierX;
+      };
 
       // 2. Natural widths for normal live-extending playback & detail zoom
       const pxPerSec = isPortrait ? 2.6 : 4.2;
@@ -948,13 +1017,77 @@
       });
 
       const effectiveMode = (!isOverflow && mode !== 'normal') ? 'normal' : mode;
+      const isMergedStage = effectiveMode === 'overview' && alloc.stage === 3 && alloc.mergedGroupCount > 0;
 
-      // 3. Build deterministic clusters from base overview widths
-      const { clusters } = this._specBuildClusters(segs, ovBaseWidths, params.dMin, params.maxClusterDots);
+      // 3. Build deterministic clusters (in Stage 3 merged overview, nodes inside a merged group fold into its boundary cluster!)
+      let rawNodes = [];
+      let clusters = [];
+
+      if (isMergedStage) {
+        let c = 0;
+        alloc.groups.forEach((g, gi) => {
+          if (gi > 0) c += SEG_GAP;
+          const gw = alloc.widths[gi];
+          c += gw;
+          const bx = c + (gi < alloc.groups.length - 1 ? SEG_GAP / 2 : 0);
+
+          const groupBranchMembers = [];
+          g.segIndices.forEach((si) => {
+            const s = segs[si];
+            if (s.primaryNode) {
+              groupBranchMembers.push({
+                idx: si,
+                chapter: s.node?.chapter || 'ch0',
+                kind: s.primaryNode.kind,
+                branchId: s.primaryNode.branchId || null,
+                gameId: s.primaryNode.gameId || null,
+                x: bx,
+                time: s.endTime,
+                fromGroupIdx: gi
+              });
+            }
+          });
+          if (groupBranchMembers.length > 0) {
+            rawNodes.push(...groupBranchMembers);
+          }
+        });
+
+        // Merge same-chapter adjacent nodes within D_min OR belonging to the same merged container!
+        let cur = null;
+        for (const n of rawNodes) {
+          const sameMerged = cur && cur.members[0].fromGroupIdx === n.fromGroupIdx && n.kind === 'branch' && cur.members[0].kind === 'branch';
+          const canMerge = cur
+            && n.kind === 'branch'
+            && cur.members[0].kind === 'branch'
+            && cur.members.length < params.maxClusterDots
+            && (sameMerged || (cur.chapter === n.chapter && (n.x - cur.lastX) < params.dMin));
+          if (canMerge) {
+            cur.members.push(n);
+            cur.lastX = n.x;
+            cur.lastIdx = n.idx;
+            cur.cx = (cur.firstX + cur.lastX) / 2;
+          } else {
+            cur = {
+              id: `cl_${clusters.length}`,
+              chapter: n.chapter,
+              members: [n],
+              firstIdx: n.idx,
+              lastIdx: n.idx,
+              firstX: n.x,
+              lastX: n.x,
+              cx: n.x
+            };
+            clusters.push(cur);
+          }
+        }
+      } else {
+        const resCl = this._specBuildClusters(segs, ovUnitWidths, params.dMin, params.maxClusterDots);
+        clusters = resCl.clusters;
+      }
+
       const multiClusters = clusters.filter(c => c.members.length >= 2);
       avs.lastClusterCount = multiClusters.length;
 
-      // Validate activeClusterId still exists in overview
       let activeCluster = null;
       if (effectiveMode === 'overview' && avs.clusteringEnabled && avs.activeClusterId) {
         activeCluster = multiClusters.find(c => c.id === avs.activeClusterId) || null;
@@ -963,78 +1096,179 @@
         avs.activeClusterId = null;
       }
 
-      // 4. Select final segment widths for the current mode
-      let widths;
+      // 4. Select final visual bars (`visualBars`) — either merged groups (Stage 3 overview, not expanding that group) or individual segments!
+      let visualBars = [];       // [{ domIdx, hideIdxs, x, w, end, segIndices, startTime, endTime, watchedDur, tier, mergedCount, crossChapter }]
+      let boundaryNodes = [];
+      let chapSeps = [];
       let fisheyeFocusIdx = -1;
       let fisheyeActive = false;
+      let totalInnerW = 0;
 
-      if (effectiveMode === 'normal') {
-        widths = isOverflow ? naturalWidths : ovBaseWidths;
-      } else if (effectiveMode === 'overview') {
-        if (activeCluster) {
-          const exp = this._specApplyClusterExpansion(segs, ovBaseWidths, activeCluster, avs.cursorScreenX, frontierX, params);
-          widths = exp.widths;
-          fisheyeFocusIdx = exp.fisheyeFocusIdx;
-          fisheyeActive = exp.fisheyeActive;
-        } else {
-          widths = ovBaseWidths;
-        }
-      } else {
-        // Detail-expand (500ms dwell): expand focused segment to 80%~85% of viewport width!
-        const focus = Math.max(0, Math.min(segs.length - 1, detailIdx ?? 0));
-        const maxDetailW = Math.round(safeVpW * 0.84);
-        const minDetailW = Math.min(maxDetailW, isPortrait ? 240 : 420);
-        const expandedW = Math.max(minDetailW, Math.min(maxDetailW, Math.round(naturalWidths[focus] * 1.75)));
-        widths = ovBaseWidths.map((w, i) => (i === focus ? expandedW : Math.max(isPortrait ? 20 : 28, w)));
-      }
-      avs.lastFisheyeActive = fisheyeActive;
+      const useGroupedBars = isMergedStage && !activeCluster;
 
-      // 5. Build exact segment geometry, boundary nodes, and chapter separators
-      const segRects = [];
-      const boundaryNodes = [];
-      const chapSeps = [];
-      let cursor = 0;
-
-      for (let i = 0; i < segs.length; i++) {
-        if (i > 0) cursor += SEG_GAP;
-        const s = segs[i];
-        const w = widths[i];
-        const tier = classifyTier(s.fullDur);
-        segRects.push({ idx: i, x: cursor, w, end: cursor + w, seg: s, tier });
-        cursor += w;
-
-        const boundaryX = cursor + SEG_GAP / 2;
-        if (s.primaryNode) {
-          boundaryNodes.push({
-            idx: i,
-            isSecondary: false,
-            chapter: s.node?.chapter || 'ch0',
-            kind: s.primaryNode.kind,
-            branchId: s.primaryNode.branchId || null,
-            gameId: s.primaryNode.gameId || null,
-            innerX: boundaryX,
-            time: s.endTime
+      if (useGroupedBars) {
+        let cursor = 0;
+        alloc.groups.forEach((g, gi) => {
+          if (gi > 0) cursor += SEG_GAP;
+          const w = alloc.widths[gi];
+          visualBars.push({
+            domIdx: g.segIndices[0],
+            hideIdxs: g.segIndices.slice(1),
+            x: cursor,
+            w,
+            end: cursor + w,
+            segIndices: g.segIndices,
+            startTime: g.startTime,
+            endTime: g.endTime,
+            watchedDur: g.watchedDur,
+            tier: g.tier,
+            mergedCount: g.mergedCount,
+            crossChapter: g.crossChapter,
+            chapter: g.chapter,
+            isGroup: true
           });
-        }
-        if (i < segs.length - 1 && s.node?.chapter && segs[i + 1]?.node?.chapter && s.node.chapter !== segs[i + 1].node.chapter) {
-          chapSeps.push({ x: boundaryX, chapterId: segs[i + 1].node.chapter });
-        }
-      }
-      const totalInnerW = cursor;
+          cursor += w;
+          const bx = cursor + (gi < alloc.groups.length - 1 ? SEG_GAP / 2 : 0);
 
-      // 6. Compute active cluster's live expanded visual bounds (for hysteresis R_out & proximity highlight box!)
+          g.segIndices.forEach((si) => {
+            const s = segs[si];
+            if (s.primaryNode) {
+              boundaryNodes.push({
+                idx: si,
+                isSecondary: false,
+                chapter: s.node?.chapter || 'ch0',
+                kind: s.primaryNode.kind,
+                branchId: s.primaryNode.branchId || null,
+                gameId: s.primaryNode.gameId || null,
+                innerX: bx,
+                time: s.endTime
+              });
+            }
+          });
+
+          if (gi < alloc.groups.length - 1) {
+            const nextG = alloc.groups[gi + 1];
+            const prevCh = segs[g.segIndices[g.segIndices.length - 1]]?.node?.chapter;
+            const nextCh = segs[nextG.segIndices[0]]?.node?.chapter;
+            if (prevCh && nextCh && prevCh !== nextCh) {
+              chapSeps.push({ x: bx, chapterId: nextCh });
+            }
+          }
+        });
+        totalInnerW = cursor;
+      } else {
+        // Unmerged individual segment layout (Normal, Overview Stage 1/2, Overview with active cluster, or Detail-expand!)
+        let widths;
+        if (effectiveMode === 'normal') {
+          widths = isOverflow ? naturalWidths : ovUnitWidths;
+        } else if (effectiveMode === 'overview') {
+          // If expanding a cluster over a Stage-3 merged episode, rescale exact unitWidths to match frontierX budget!
+          const unitBudget = Math.max(36, frontierX - Math.max(0, (segs.length - 1) * SEG_GAP));
+          let baseForExpand = ovUnitWidths.slice();
+          if (isMergedStage) {
+            const sNow = baseForExpand.reduce((a, b) => a + b, 0);
+            if (sNow > 0) baseForExpand = baseForExpand.map(w => Math.max(2, (w / sNow) * unitBudget));
+          }
+          if (activeCluster) {
+            // Recompute member x coordinates in unit space for accurate fish-eye focus
+            const unitCluster = { ...activeCluster, members: activeCluster.members.map(m => ({ ...m })) };
+            let uc = 0;
+            const segEndX = [];
+            for (let i = 0; i < segs.length; i++) {
+              if (i > 0) uc += SEG_GAP;
+              uc += baseForExpand[i];
+              segEndX.push(uc + SEG_GAP / 2);
+            }
+            unitCluster.members.forEach((m) => { m.x = segEndX[m.idx] || m.x; });
+            const exp = this._specApplyClusterExpansion(segs, baseForExpand, unitCluster, avs.cursorScreenX, frontierX, params);
+            widths = exp.widths;
+            fisheyeFocusIdx = exp.fisheyeFocusIdx;
+            fisheyeActive = exp.fisheyeActive;
+          } else {
+            widths = baseForExpand;
+          }
+        } else {
+          // Detail-expand (500ms dwell):
+          // If dwelled inside a MERGED group -> unmerge & expand ALL sub-segments of that group across ~82% of viewport!
+          // Otherwise -> expand single focused segment to ~84% of viewport!
+          const grp = avs.expandedGroupRange;
+          if (grp && grp.length === 2 && grp[1] > grp[0]) {
+            const [gs, ge] = grp;
+            const cnt = ge - gs + 1;
+            const targetGrpW = Math.round(safeVpW * 0.84) - Math.max(0, (cnt - 1) * SEG_GAP);
+            const sumNat = Math.max(1, segs.slice(gs, ge + 1).reduce((a, s) => a + naturalWidths[s.idx], 0));
+            const subMin = isPortrait ? 38 : 64;
+            widths = ovUnitWidths.map((w, i) => {
+              if (i >= gs && i <= ge) {
+                return Math.max(subMin, (naturalWidths[i] / sumNat) * targetGrpW);
+              }
+              return Math.max(isPortrait ? 18 : 26, w);
+            });
+          } else {
+            const focus = Math.max(0, Math.min(segs.length - 1, detailIdx ?? 0));
+            const maxDetailW = Math.round(safeVpW * 0.84);
+            const minDetailW = Math.min(maxDetailW, isPortrait ? 240 : 420);
+            const expandedW = Math.max(minDetailW, Math.min(maxDetailW, Math.round(naturalWidths[focus] * 1.75)));
+            widths = ovUnitWidths.map((w, i) => (i === focus ? expandedW : Math.max(isPortrait ? 20 : 28, w)));
+          }
+        }
+        avs.lastFisheyeActive = fisheyeActive;
+
+        let cursor = 0;
+        for (let i = 0; i < segs.length; i++) {
+          if (i > 0) cursor += SEG_GAP;
+          const s = segs[i];
+          const w = widths[i];
+          const tier = classifyTier(s.fullDur);
+          visualBars.push({
+            domIdx: i,
+            hideIdxs: [],
+            x: cursor,
+            w,
+            end: cursor + w,
+            segIndices: [i],
+            startTime: s.startTime,
+            endTime: s.endTime,
+            watchedDur: s.watchedDur,
+            tier,
+            mergedCount: 1,
+            crossChapter: false,
+            chapter: s.node?.chapter || 'ch0',
+            isGroup: false
+          });
+          cursor += w;
+
+          const boundaryX = cursor + SEG_GAP / 2;
+          if (s.primaryNode) {
+            boundaryNodes.push({
+              idx: i,
+              isSecondary: false,
+              chapter: s.node?.chapter || 'ch0',
+              kind: s.primaryNode.kind,
+              branchId: s.primaryNode.branchId || null,
+              gameId: s.primaryNode.gameId || null,
+              innerX: boundaryX,
+              time: s.endTime
+            });
+          }
+          if (i < segs.length - 1 && s.node?.chapter && segs[i + 1]?.node?.chapter && s.node.chapter !== segs[i + 1].node.chapter) {
+            chapSeps.push({ x: boundaryX, chapterId: segs[i + 1].node.chapter });
+          }
+        }
+        totalInnerW = cursor;
+      }
+
+      // 5. Compute active cluster's live expanded visual bounds (for hysteresis R_out & proximity highlight box)
       let expandedSpan = null;
-      const expandedMemberSet = new Set();
       if (activeCluster) {
         const firstM = boundaryNodes.find(n => n.idx === activeCluster.firstIdx);
         const lastM = boundaryNodes.find(n => n.idx === activeCluster.lastIdx);
         if (firstM && lastM) {
           expandedSpan = { left: firstM.innerX, right: lastM.innerX, cluster: activeCluster };
         }
-        activeCluster.members.forEach(m => expandedMemberSet.add(m.idx));
       }
 
-      // 7. Build visual render dots list + snappable nodeRects
+      // 6. Build visual render dots list + snappable nodeRects
       const renderDots = [];
       const nodeRects = [];
 
@@ -1044,7 +1278,6 @@
           const isExpanded = Boolean(activeCluster && activeCluster.id === cl.id);
 
           if (isMulti && !isExpanded) {
-            // Render single 8.5x6pt stacked crescent cluster dot at live centroid of its members!
             const liveFirst = boundaryNodes.find(n => n.idx === cl.firstIdx);
             const liveLast = boundaryNodes.find(n => n.idx === cl.lastIdx);
             const liveCx = (liveFirst && liveLast) ? (liveFirst.innerX + liveLast.innerX) / 2 : cl.cx;
@@ -1061,7 +1294,6 @@
               fisheyeEdge: false
             });
           } else {
-            // Either independent singleton OR fanned-out active cluster members!
             cl.members.forEach((m, mi) => {
               const liveNode = boundaryNodes.find(n => n.idx === m.idx);
               if (!liveNode) return;
@@ -1083,7 +1315,6 @@
           }
         });
       } else {
-        // Normal playback, Detail-expand, or Clustering OFF: render all real boundary dots directly
         boundaryNodes.forEach((n) => {
           renderDots.push({
             key: `n_${n.idx}`,
@@ -1101,41 +1332,30 @@
         });
       }
 
-      // 8. Time <-> InnerX mappers (intra-segment linear [0..1] -> [0..T_i])
+      // 7. Time <-> InnerX mappers across active `visualBars`
       const timeToInnerX = (t) => {
-        const res = this._av2ResolveTotal(t, segs);
-        const r = segRects[res.segIdx];
-        if (!r) return 0;
-        const frac = r.seg.watchedDur > 0 ? res.localTime / r.seg.watchedDur : 0;
-        return r.x + r.w * Math.max(0, Math.min(1, frac));
+        if (!visualBars.length) return 0;
+        for (let i = 0; i < visualBars.length; i++) {
+          const b = visualBars[i];
+          if (t <= b.endTime + 0.001 || i === visualBars.length - 1) {
+            const frac = b.watchedDur > 0 ? Math.max(0, Math.min(1, (t - b.startTime) / b.watchedDur)) : 0;
+            return b.x + b.w * frac;
+          }
+        }
+        return totalInnerW;
       };
 
       const innerXToTime = (ix) => {
-        if (!segRects.length) return 0;
+        if (!visualBars.length) return 0;
         if (ix <= 0) return 0;
-        for (let i = 0; i < segRects.length; i++) {
-          const r = segRects[i];
-          if (ix <= r.end || i === segRects.length - 1) {
-            const frac = r.w > 0 ? Math.max(0, Math.min(1, (ix - r.x) / r.w)) : 0;
-            return r.seg.startTime + frac * r.seg.watchedDur;
+        for (let i = 0; i < visualBars.length; i++) {
+          const b = visualBars[i];
+          if (ix <= b.end || i === visualBars.length - 1) {
+            const frac = b.w > 0 ? Math.max(0, Math.min(1, (ix - b.x) / b.w)) : 0;
+            return b.startTime + frac * b.watchedDur;
           }
         }
         return furthestTotal;
-      };
-
-      // Overview zero-jump screenX probe for normal playback
-      const ovTimeToScreenX = (t) => {
-        const res = this._av2ResolveTotal(t, segs);
-        let c = 0;
-        for (let i = 0; i < segs.length; i++) {
-          if (i > 0) c += SEG_GAP;
-          if (i === res.segIdx) {
-            const frac = segs[i].watchedDur > 0 ? res.localTime / segs[i].watchedDur : 0;
-            return c + ovBaseWidths[i] * Math.max(0, Math.min(1, frac));
-          }
-          c += ovBaseWidths[i];
-        }
-        return frontierX;
       };
 
       const playheadInnerX = timeToInnerX(targetTotal);
@@ -1159,15 +1379,18 @@
           if (sx < 36) offsetX = Math.max(0, playheadInnerX - 36);
           else if (sx > detailVpW - 36) offsetX = Math.min(maxOff, playheadInnerX - (detailVpW - 36));
         } else {
-          const fr = segRects[Math.max(0, Math.min(segRects.length - 1, detailIdx ?? 0))];
-          if (fr) {
+          const grp = avs.expandedGroupRange;
+          const focusStart = (grp && grp.length === 2) ? visualBars[grp[0]] : visualBars[Math.max(0, Math.min(visualBars.length - 1, detailIdx ?? 0))];
+          const focusEnd = (grp && grp.length === 2) ? visualBars[grp[1]] : focusStart;
+          if (focusStart && focusEnd) {
             const prefThumbX = anchorThumbScreenX !== null
               ? Math.max(36, Math.min(detailVpW - 36, anchorThumbScreenX))
               : detailVpW / 2;
             offsetX = playheadInnerX - prefThumbX;
-            if (fr.w <= detailVpW - 36) {
-              if (fr.x - offsetX < 18) offsetX = fr.x - 18;
-              if (fr.end - offsetX > detailVpW - 18) offsetX = fr.end - (detailVpW - 18);
+            const spanW = focusEnd.end - focusStart.x;
+            if (spanW <= detailVpW - 36) {
+              if (focusStart.x - offsetX < 18) offsetX = focusStart.x - 18;
+              if (focusEnd.end - offsetX > detailVpW - 18) offsetX = focusEnd.end - (detailVpW - 18);
             }
             if (playheadInnerX - offsetX < 28) offsetX = playheadInnerX - 28;
             if (playheadInnerX - offsetX > detailVpW - 28) offsetX = playheadInnerX - (detailVpW - 28);
@@ -1187,6 +1410,8 @@
         mode: effectiveMode,
         isOverflow,
         allocStage: alloc.stage,
+        mergedGroupCount: alloc.mergedGroupCount || 0,
+        overviewGroups: alloc.groups,
         vpW: safeVpW,
         activeClipW,
         frontierX,
@@ -1199,7 +1424,7 @@
         furthestInnerX,
         thumbScreenX,
         furthestTotal,
-        segRects,
+        segRects: visualBars,
         nodeRects,
         renderDots,
         clusters: multiClusters,
@@ -1387,18 +1612,38 @@
       dom.vp.style.width = `${layout.showRightCap ? layout.frontierX : vpW}px`;
       dom.inner.style.transform = `translate3d(${(-layout.offsetX).toFixed(2)}px, 0, 0)`;
 
-      layout.segRects.forEach((r, i) => {
-        const pair = dom.segEls[i];
+      layout.segRects.forEach((b) => {
+        const pair = dom.segEls[b.domIdx];
         if (!pair) return;
-        pair.el.style.width = `${r.w.toFixed(2)}px`;
-        pair.el.classList.toggle('is-focused', layout.mode === 'detail' && i === av2.detailIdx);
+        pair.el.style.display = '';
+        pair.el.style.width = `${b.w.toFixed(2)}px`;
+        pair.el.dataset.tier = b.tier.key;
+        if (b.mergedCount > 1) {
+          pair.el.dataset.merged = String(b.mergedCount);
+          pair.el.classList.add('is-merged-bar');
+        } else {
+          delete pair.el.dataset.merged;
+          pair.el.classList.remove('is-merged-bar');
+        }
+        const grp = avs.expandedGroupRange;
+        const isFocusedBar = layout.mode === 'detail' && (
+          (grp && grp.length === 2)
+            ? (b.domIdx >= grp[0] && b.domIdx <= grp[1])
+            : (b.domIdx === av2.detailIdx)
+        );
+        pair.el.classList.toggle('is-focused', isFocusedBar);
 
         let fillPct = 0;
-        if (targetTotal >= r.seg.endTime - 0.01) fillPct = 100;
-        else if (targetTotal > r.seg.startTime) {
-          fillPct = Math.max(2, Math.min(100, ((targetTotal - r.seg.startTime) / r.seg.watchedDur) * 100));
+        if (targetTotal >= b.endTime - 0.01) fillPct = 100;
+        else if (targetTotal > b.startTime) {
+          fillPct = Math.max(2, Math.min(100, ((targetTotal - b.startTime) / Math.max(0.1, b.watchedDur)) * 100));
         }
         pair.fill.style.width = `${fillPct.toFixed(2)}%`;
+
+        (b.hideIdxs || []).forEach((hi) => {
+          const hp = dom.segEls[hi];
+          if (hp) hp.el.style.display = 'none';
+        });
       });
 
       // Render proximity zone highlight pill behind expanded cluster
@@ -1452,10 +1697,6 @@
         el.classList.toggle('is-in-expanded', Boolean(d.inExpanded));
         el.classList.toggle('is-fisheye-edge', Boolean(d.fisheyeEdge));
         el.classList.toggle('is-snapped', !d.isCluster && d.kind === 'branch' && av2.snappedBranchId === d.branchId);
-        const tag = el.firstElementChild;
-        if (tag) {
-          tag.textContent = d.isCluster ? `×${d.count}` : '';
-        }
       });
       dom.dotPool.forEach((el, key) => {
         if (!activeKeys.has(key)) el.style.display = 'none';
@@ -1473,26 +1714,46 @@
         dom.futureTrack.style.width = `${tailW.toFixed(1)}px`;
       }
 
-      // Floating segment title pill in detail mode
+      // Floating segment / merged-group title pill in detail mode
       if (layout.mode === 'detail' && av2.detailIdx !== null && segs[av2.detailIdx]) {
-        const fr = layout.segRects[av2.detailIdx];
-        const tier = classifyTier(segs[av2.detailIdx].fullDur);
-        const centerX = Math.max(66, Math.min(vpW - 66, (fr.x + fr.w / 2) - layout.offsetX));
-        dom.label.textContent = `${segs[av2.detailIdx].title} · ${tier.label} ${fmtMMSS(segs[av2.detailIdx].fullDur)}`;
-        dom.label.style.left = `${centerX.toFixed(1)}px`;
-        dom.label.classList.add('is-show');
+        const grp = avs.expandedGroupRange;
+        if (grp && grp.length === 2 && grp[1] > grp[0] && layout.segRects[grp[0]] && layout.segRects[grp[1]]) {
+          const sBar = layout.segRects[grp[0]];
+          const eBar = layout.segRects[grp[1]];
+          const centerX = Math.max(82, Math.min(vpW - 82, ((sBar.x + eBar.end) / 2) - layout.offsetX));
+          dom.label.textContent = `已展开合并容器（×${grp[1] - grp[0] + 1}段）· ${segs[av2.detailIdx].title}`;
+          dom.label.style.left = `${centerX.toFixed(1)}px`;
+          dom.label.classList.add('is-show');
+        } else {
+          const fr = layout.segRects[av2.detailIdx];
+          if (fr) {
+            const tier = classifyTier(segs[av2.detailIdx].fullDur);
+            const centerX = Math.max(66, Math.min(vpW - 66, (fr.x + fr.w / 2) - layout.offsetX));
+            dom.label.textContent = `${segs[av2.detailIdx].title} · ${tier.label} ${fmtMMSS(segs[av2.detailIdx].fullDur)}`;
+            dom.label.style.left = `${centerX.toFixed(1)}px`;
+            dom.label.classList.add('is-show');
+          }
+        }
       } else {
         dom.label.classList.remove('is-show');
       }
 
       // Crisp real-time telemetry HUD
-      const tplTxt = avs.templateMode === 'linear' ? '纯线性(1:60)' : `三档模板(阶段${layout.allocStage})`;
+      const stageDesc = layout.allocStage === 3 && layout.mergedGroupCount > 0
+        ? `阶段3·合并${layout.mergedGroupCount}组`
+        : `阶段${layout.allocStage}`;
+      const tplTxt = avs.templateMode === 'linear' ? '纯线性(1:60)' : `三档模板(${stageDesc})`;
       if (av2.snappedBranchId) {
         this._updateAv2Hud(`磁吸分支 · 松手弹选项`, 'snap');
       } else if (layout.mode === 'detail' && segs[av2.detailIdx]) {
-        const seg = segs[av2.detailIdx];
-        const tier = classifyTier(seg.fullDur);
-        this._updateAv2Hud(`停留精调 · ${tier.label} ${fmtMMSS(seg.fullDur)}（84%展开）`, 'detail');
+        const grp = avs.expandedGroupRange;
+        if (grp && grp.length === 2 && grp[1] > grp[0]) {
+          this._updateAv2Hud(`已展开合并容器 · ×${grp[1] - grp[0] + 1}段`, 'detail');
+        } else {
+          const seg = segs[av2.detailIdx];
+          const tier = classifyTier(seg.fullDur);
+          this._updateAv2Hud(`停留精调 · ${tier.label} ${fmtMMSS(seg.fullDur)}（84%展开）`, 'detail');
+        }
       } else if (layout.mode === 'overview') {
         if (layout.activeCluster) {
           const cnt = layout.activeCluster.members.length;
@@ -1506,7 +1767,7 @@
         }
       } else {
         const lbl = this.state.scrubbing
-          ? `1:1 拖动 · 阶段${layout.allocStage}未超屏`
+          ? `1:1 拖动 · ${stageDesc}未超屏`
           : `${tplTxt} · ${segs.length}段 · ${layout.isOverflow ? '常态右延' : '基准生长中'}`;
         this._updateAv2Hud(lbl, this.state.scrubbing ? 'overview' : 'normal');
       }
@@ -1552,6 +1813,7 @@
       if (avs.previewMetaEl) {
         const chEl = avs.previewMetaEl.querySelector('.avs-preview-ch');
         const tEl = avs.previewMetaEl.querySelector('.avs-preview-title');
+        const mEl = avs.previewMetaEl.querySelector('.avs-preview-merged');
         const trEl = avs.previewMetaEl.querySelector('.avs-preview-tier');
         if (chEl) chEl.textContent = chapLabel;
         if (tEl) {
@@ -1559,6 +1821,7 @@
             ? `分支 · ${node.title}`
             : node.title;
         }
+        if (mEl) mEl.hidden = true;
         if (trEl) {
           trEl.dataset.tier = tier.key;
           trEl.textContent = `${tier.label} ${fmtMMSS(node.dur || 60)}`;
@@ -1640,6 +1903,10 @@
             if (av2.dom) av2.dom.root.classList.remove('is-dwelling');
             const { segs, furthestTotal } = this._av2GetWatchedSegments();
             const res = this._av2ResolveTotal(drag.currentTotal, segs);
+            // If dwelling inside a MERGED container, unfold that entire merged group!
+            const ovGroups = av2.lastLayout?.overviewGroups || [];
+            const hitG = ovGroups.find(g => g.segIndices.includes(res.segIdx) && g.mergedCount > 1);
+            avs.expandedGroupRange = hitG ? [hitG.segIndices[0], hitG.segIndices[hitG.segIndices.length - 1]] : null;
             av2.mode = 'detail';
             av2.detailIdx = res.segIdx;
             av2.cooldownUntil = now + MODE_COOLDOWN_MS;
@@ -1900,6 +2167,7 @@
               const res = this._av2ResolveTotal(drag.currentTotal, segs);
               av2.mode = 'overview';
               av2.detailIdx = null;
+              avs.expandedGroupRange = null;
               av2.cooldownUntil = now + MODE_COOLDOWN_MS;
               drag.fastSince = 0;
               drag.velSamples = [];
@@ -1989,6 +2257,7 @@
           const wasActive = drag.activated;
           av2.mode = 'normal';
           av2.detailIdx = null;
+          avs.expandedGroupRange = null;
           av2.snappedBranchId = null;
           av2.snappedNodeIdx = null;
           this.state.scrubbing = false;
@@ -2017,6 +2286,7 @@
 
         av2.mode = 'normal';
         av2.detailIdx = null;
+        avs.expandedGroupRange = null;
         av2.snappedBranchId = null;
         av2.snappedNodeIdx = null;
         this.state.scrubbing = false;
