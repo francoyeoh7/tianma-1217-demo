@@ -287,6 +287,56 @@
     .sw.is-on { background: var(--accent); }
     .sw.is-on::after { transform: translateX(14px); background: #ffffff; }
 
+    /* Minimal Precision Slider (Bezier Curvature Tension) */
+    .slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #0b0b0e;
+      border: 1px solid var(--line);
+      transition: opacity 140ms ease;
+    }
+    .slider-box.is-disabled { opacity: 0.36; pointer-events: none; }
+    .slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-2);
+    }
+    .slider-val {
+      font-variant-numeric: tabular-nums;
+      font-weight: 600;
+      color: var(--text-1);
+    }
+    .range-input {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 3px;
+      border-radius: 99px;
+      background: #27272f;
+      cursor: pointer;
+    }
+    .range-input::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+    }
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 9.5px;
+      color: var(--text-3);
+    }
+
     /* Edge List */
     .edge-list { display: flex; flex-direction: column; gap: 4px; max-height: 112px; overflow-y: auto; }
     .edge-row {
@@ -517,9 +567,31 @@
       background-position: center top;
       user-select: none;
       -webkit-user-select: none;
+      cursor: grab;
     }
+    .tree-viewport.is-panning { cursor: grabbing; }
+    .tree-viewport.is-1d-lock { overflow-x: hidden !important; overflow-y: auto !important; }
     .tree-viewport::-webkit-scrollbar { width: 4px; height: 4px; }
     .tree-viewport::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 99px; }
+
+    /* Soft 4-way boundary light cue (no modal / no toast) */
+    .tree-edge-glow {
+      position: absolute;
+      inset: 132px 0 0 0;
+      pointer-events: none;
+      z-index: 36;
+      opacity: 0;
+      transition: opacity 220ms ease;
+    }
+    .tree-edge-glow.is-left   { opacity: 1; box-shadow: inset 18px 0 22px -12px rgba(255, 255, 255, 0.36); }
+    .tree-edge-glow.is-right  { opacity: 1; box-shadow: inset -18px 0 22px -12px rgba(255, 255, 255, 0.36); }
+    .tree-edge-glow.is-top    { opacity: 1; box-shadow: inset 0 18px 22px -12px rgba(255, 255, 255, 0.36); }
+    .tree-edge-glow.is-bottom { opacity: 1; box-shadow: inset 0 -18px 22px -12px rgba(255, 255, 255, 0.36); }
+
+    .env-chip.is-narrowed {
+      border-color: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+    }
 
     .tree-canvas { position: relative; min-width: 100%; min-height: 100%; }
     .tree-bg-scrim {
@@ -771,9 +843,21 @@
         <div class="sw-row">
           <div class="sw-text">
             <span>平滑贝塞尔曲线</span>
-            <small>所有相邻连线含多合一汇聚均为柔弧</small>
+            <small>含相邻层、多合一及跨层线全部统一贝塞尔</small>
           </div>
-          <button type="button" class="sw" id="swBezierCurve" aria-label="平滑贝塞尔曲线"></button>
+          <button type="button" class="sw is-on" id="swBezierCurve" aria-label="平滑贝塞尔曲线"></button>
+        </div>
+        <div class="slider-box" id="bezierSliderBox">
+          <div class="slider-head">
+            <span>贝塞尔弯曲幅度（张力）</span>
+            <span class="slider-val" id="bezierValLbl">0.55</span>
+          </div>
+          <input type="range" class="range-input" id="rngBezier" min="0.15" max="0.95" step="0.05" value="0.55" />
+          <div class="slider-ticks">
+            <span>0.15 轻斜弧</span>
+            <span>0.55 标准S</span>
+            <span>0.95 深拐弧</span>
+          </div>
         </div>
         <div class="sw-row">
           <div class="sw-text">
@@ -811,6 +895,10 @@
           <button type="button" class="preset-item" data-preset="crossMesh">
             <span>3×3 全交叉乱麻网</span>
             <small>对比草稿乱序与真机自动消交叉</small>
+          </button>
+          <button type="button" class="preset-item" data-preset="wideNarrow10">
+            <span>10分支宽章 → 2分支窄章</span>
+            <small>验证 952pt 动态收窄回 402pt + 260ms 轻归中</small>
           </button>
           <button type="button" class="preset-item" data-preset="edgeCases">
             <span>异源交叉 + 6合1 漏斗</span>
@@ -866,6 +954,7 @@
                 <svg class="tree-svg-top" id="draftSvgTop"></svg>
               </div>
             </div>
+            <div class="tree-edge-glow" id="draftEdgeGlow"></div>
             <div class="phone-toast" id="draftToast"></div>
             <div class="ios-home"></div>
           </div>
@@ -910,6 +999,7 @@
                 <svg class="tree-svg-top" id="realSvgTop"></svg>
               </div>
             </div>
+            <div class="tree-edge-glow" id="realEdgeGlow"></div>
             <div class="phone-toast" id="realToast"></div>
             <div class="ios-home"></div>
           </div>
@@ -947,7 +1037,8 @@
         realRoutingMode: 'smartBus', // 'smartBus' | 'singleBus' | 'legacy'
         hideLockedLong: true,
         autoSort: true,
-        useBezier: false,
+        useBezier: true,
+        bezierTension: 0.55,
         unlockAll: false,
 
         preset: 'recordingChaos',
@@ -973,6 +1064,7 @@
         draftSvg: document.getElementById('draftSvg'),
         draftDom: document.getElementById('draftDom'),
         draftSvgTop: document.getElementById('draftSvgTop'),
+        draftEdgeGlow: document.getElementById('draftEdgeGlow'),
         draftToast: document.getElementById('draftToast'),
 
         realMount: document.getElementById('realMount'),
@@ -983,6 +1075,7 @@
         realSvg: document.getElementById('realSvg'),
         realDom: document.getElementById('realDom'),
         realSvgTop: document.getElementById('realSvgTop'),
+        realEdgeGlow: document.getElementById('realEdgeGlow'),
         realToast: document.getElementById('realToast'),
         realEnvBadge: document.getElementById('realEnvBadge'),
         realStatusTag: document.getElementById('realStatusTag'),
@@ -1141,6 +1234,44 @@
           addE('m4', 'm8'); addE('m5', 'm9'); addE('m6', 'm7');
           addE('m7', 'm10'); addE('m8', 'm10'); addE('m9', 'm10');
           addE('m1', 'm9'); addE('m3', 'm8');
+        } else if (key === 'wideNarrow10') {
+          // 10-branch wide Ch1 (952pt) -> narrow 1~2 branch Ch2 & Ch3 (402pt) to verify dynamic horizontal envelope + routing!
+          addCh('c1', '第1章·10分支宽区');
+          addCh('c2', '第2章·密室窄区');
+          addCh('c3', '第3章·暗夜终局');
+          addN('wn0', 0, 0, 'c1', '关键分岔', 'explored', 0);
+          // 4 mid branches symmetric [2, 3, 3, 2] -> 10 leaves!
+          const perMid = [2, 3, 3, 2];
+          let leafIdx = 0;
+          for (let m = 0; m < 4; m++) {
+            const midId = 'wnm' + m;
+            addN(midId, 1, m, 'c1', `选项 ${m + 1}`, m === 3 ? 'locked' : 'explored', m + 1);
+            addE('wn0', midId);
+            for (let k = 0; k < perMid[m]; k++) {
+              const li = leafIdx++;
+              const lid = 'wnl' + li;
+              const isAct = li === 4;
+              const st = isAct ? 'playing' : ((m === 3 || li % 3 === 1) ? 'locked' : 'explored');
+              addN(lid, 2, li, 'c1', isAct ? '当前 2-C' : `支线 ${m + 1}-${String.fromCharCode(65 + k)}`, st, li + 2);
+              addE(midId, lid);
+            }
+          }
+          // Converged spine + narrow Ch2 & Ch3 below!
+          addN('wnc1', 3, 0, 'c1', '汇入主线', 'explored', 4);
+          addE('wnl2', 'wnc1'); addE('wnl4', 'wnc1'); addE('wnl5', 'wnc1'); addE('wnl6', 'wnc1');
+          addN('wnc2a', 4, 0, 'c2', '密室暗门', 'explored', 5);
+          addN('wnc2b', 4, 1, 'c2', '走廊窃听', 'locked', 6);
+          addE('wnc1', 'wnc2a'); addE('wnc1', 'wnc2b');
+          addN('wnc2m', 5, 0, 'c2', '密信线索', 'explored', 7);
+          addE('wnc2a', 'wnc2m'); addE('wnc2b', 'wnc2m');
+          addN('wnc3a', 6, 0, 'c3', '夜雨追击', 'explored', 8);
+          addN('wnc3b', 6, 1, 'c3', '暗巷脱身', 'explored', 9);
+          addE('wnc2m', 'wnc3a'); addE('wnc2m', 'wnc3b');
+          addN('wnc3end', 7, 0, 'c3', '黎明对峙', 'explored', 0);
+          addE('wnc3a', 'wnc3end'); addE('wnc3b', 'wnc3end');
+          // Plus 2 cross-chapter jumps from Ch1 leaves down to Ch3!
+          addE('wnl0', 'wnc3a');
+          addE('wnl9', 'wnc3b');
         } else if (key === 'edgeCases') {
           addCh('c1', '第1章·异源交叉');
           addCh('c2', '第2章·中段过渡');
@@ -1224,7 +1355,7 @@
       }
 
       function computeGraphLayout(graph, opts) {
-        const { isDraft, routingMode, hideLockedLong, autoSort, useBezier, unlockAll } = opts;
+        const { isDraft, routingMode, hideLockedLong, autoSort, useBezier, bezierTension = 0.55, unlockAll } = opts;
         const nodeMap = new Map(graph.nodes.map(n => [n.id, n]));
         const effSt = (n) => (unlockAll && n.state === 'locked') ? 'explored' : n.state;
 
@@ -1335,7 +1466,15 @@
           arr.forEach((n, idx) => {
             positions[n.id] = { x: startX + idx * (CARD_W + gap), y: curY, w: CARD_W, h: CARD_H, row: r, idx, node: n };
           });
-          rowMeta[r] = { row: r, y: curY, endY: curY + CARD_H, count: cnt, rightX: cnt > 0 ? (startX + totalRowW) : (spineX + 38) };
+          const rowEffectiveW = cnt <= 4 ? VP_BASE_W : Math.max(VP_BASE_W, cnt * CARD_W + (cnt - 1) * GAP_X + 48);
+          rowMeta[r] = {
+            row: r,
+            y: curY,
+            endY: curY + CARD_H,
+            count: cnt,
+            rightX: cnt > 0 ? (startX + totalRowW) : (spineX + 38),
+            halfSpan: rowEffectiveW / 2
+          };
           curY += CARD_H + GAP_Y;
         }
         const canvasH = Math.max(620, curY + PAD_BOTTOM);
@@ -1414,10 +1553,11 @@
             if (Math.abs(x1 - x2) <= 2) {
               d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} L ${x2.toFixed(1)} ${y2.toFixed(1)}`;
             } else if (!isLegacy && useBezier) {
-              // Uniform silky cubic Bézier S-curve across ALL fan-out, crossing, AND 3->1 / 6->1 convergences!
+              // Uniform silky cubic Bézier S-curve driven directly by adjustable bezierTension (0.15 ~ 0.95)!
               const dy = y2 - y1;
-              const cy1 = y1 + dy * 0.52;
-              const cy2 = y2 - dy * 0.48;
+              const t = Math.max(0.15, Math.min(0.95, bezierTension));
+              const cy1 = y1 + dy * t;
+              const cy2 = y2 - dy * t;
               d = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${cy1.toFixed(1)}, ${x2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
             } else {
               const baseMidY = (y1 + y2) / 2;
@@ -1471,7 +1611,25 @@
           let usedL = false, usedR = false;
           const tryCorridor = !isDraft && routingMode === 'smartBus';
           const usedCorridors = [];
-          const cornerR = useBezier ? 16 : 9;
+          const t = Math.max(0.15, Math.min(0.95, bezierTension));
+
+          // Helper: smooth 3-segment Bézier path (S-exit -> vertical corridor/trunk -> S-entry) matching adjacent curve tension!
+          const bezierLongPath = (x1, y1, vx, x2, y2) => {
+            const totalY = y2 - y1;
+            const drop = Math.min(36, Math.max(18, totalY * 0.18));
+            const ye = y1 + drop;
+            const yi = y2 - drop;
+            const c1y = y1 + drop * t;
+            const c2y = ye - drop * t;
+            const c3y = yi + drop * t;
+            const c4y = y2 - drop * t;
+            return [
+              `M ${x1.toFixed(1)} ${y1.toFixed(1)}`,
+              `C ${x1.toFixed(1)} ${c1y.toFixed(1)}, ${vx.toFixed(1)} ${c2y.toFixed(1)}, ${vx.toFixed(1)} ${ye.toFixed(1)}`,
+              `L ${vx.toFixed(1)} ${yi.toFixed(1)}`,
+              `C ${vx.toFixed(1)} ${c3y.toFixed(1)}, ${x2.toFixed(1)} ${c4y.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`
+            ].join(' ');
+          };
 
           longList.forEach((e) => {
             const fp = positions[e.from], tp = positions[e.to];
@@ -1491,13 +1649,17 @@
 
             const outY = y1 + 15, inY = y2 - 15;
             if (corrX !== null) {
-              const d = roundedPolyline([[x1, y1], [x1, outY], [corrX, outY], [corrX, inY], [x2, inY], [x2, y2]], cornerR);
+              const d = useBezier
+                ? bezierLongPath(x1, y1, corrX, x2, y2)
+                : roundedPolyline([[x1, y1], [x1, outY], [corrX, outY], [corrX, inY], [x2, inY], [x2, y2]], 9);
               drawEntries.push({ edge: e, st, d });
             } else {
               const goLeft = (x1 + x2) / 2 < spineX;
               if (goLeft) usedL = true; else usedR = true;
               const trunkX = goLeft ? leftTrunkX : rightTrunkX;
-              const d = roundedPolyline([[x1, y1], [x1, outY], [trunkX, outY], [trunkX, inY], [x2, inY], [x2, y2]], cornerR);
+              const d = useBezier
+                ? bezierLongPath(x1, y1, trunkX, x2, y2)
+                : roundedPolyline([[x1, y1], [x1, outY], [trunkX, outY], [trunkX, inY], [x2, inY], [x2, y2]], 9);
               drawEntries.push({ edge: e, st, d });
             }
           });
@@ -1550,6 +1712,7 @@
           hideLockedLong: false,
           autoSort: false,
           useBezier: state.useBezier,
+          bezierTension: state.bezierTension,
           unlockAll: false
         });
         lastDraftLayout = L;
@@ -1656,6 +1819,7 @@
           hideLockedLong: state.hideLockedLong,
           autoSort: state.autoSort,
           useBezier: state.useBezier,
+          bezierTension: state.bezierTension,
           unlockAll: state.unlockAll
         });
         lastRealLayout = L;
@@ -1722,13 +1886,202 @@
         el.rCross.className = L.crossings > 2 ? 'is-warn' : '';
         el.rVisEdges.textContent = `${L.visibleEdges.length}/${G.edges.length}`;
 
-        const modeLabel = isLegacy
-          ? `旧版多轨对照 · 侧轨 ${L.sideLaneCount}`
-          : (state.realRoutingMode === 'smartBus'
-            ? `穿隙 + 单轨总线 · 侧轨 ${L.sideLaneCount}`
-            : `纯侧边单轨总线 · 侧轨 ${L.sideLaneCount}`);
-        el.realEnvBadge.textContent = modeLabel;
+        enforceRealDynamicEnvelope(true);
       }
+
+      /* ========== TAILORED DYNAMIC-ENVELOPE INFINITE CANVAS (REAL PHONE + DRAFT PAN) ========== */
+      const realCanvasCtrl = { isDragging: false, recenterRaf: null, scrollTimer: null, glowTimer: null };
+      const draftCanvasCtrl = { glowTimer: null };
+
+      function flashPhoneEdge(glowEl, timerHost, side) {
+        if (!glowEl) return;
+        glowEl.className = `tree-edge-glow is-${side}`;
+        clearTimeout(timerHost.glowTimer);
+        timerHost.glowTimer = setTimeout(() => { glowEl.className = 'tree-edge-glow'; }, 240);
+      }
+
+      function getRealEnvelope() {
+        const L = lastRealLayout;
+        const vp = el.realViewport;
+        if (!L || !vp || !L.rowMeta.length) {
+          return { minL: 0, maxL: 0, minT: 0, maxT: 0, visSpan: VP_BASE_W, visCols: 1, canCrossPan: false, maxAllCols: 1 };
+        }
+        const vpW = vp.clientWidth || VP_BASE_W;
+        const vpH = vp.clientHeight || 580;
+        const scrollTop = vp.scrollTop;
+        const buffer = 44;
+
+        let maxHalf = vpW / 2;
+        let visCols = 1;
+        let maxAllCols = 1;
+        for (const r of L.rowMeta) {
+          if (r.count > maxAllCols) maxAllCols = r.count;
+          if (r.endY >= scrollTop - buffer && r.y <= scrollTop + vpH + buffer) {
+            if (r.count >= 5 && r.halfSpan > maxHalf) maxHalf = r.halfSpan;
+            if (r.count > visCols) visCols = r.count;
+          }
+        }
+        const maxBoundL = Math.max(0, L.canvasW - vpW);
+        const centerL = Math.max(0, Math.min(maxBoundL, Math.round(L.spineX - vpW / 2)));
+        let minL = centerL, maxL = centerL;
+        const isWide = visCols >= 5 && (maxHalf * 2) > vpW + 6;
+        if (isWide) {
+          minL = Math.max(0, Math.min(maxBoundL, Math.round(L.spineX - maxHalf)));
+          maxL = Math.max(minL, Math.min(maxBoundL, Math.round(L.spineX + maxHalf - vpW)));
+        }
+        return {
+          minL, maxL,
+          minT: 0, maxT: Math.max(0, L.canvasH - vpH),
+          visSpan: isWide ? Math.round(maxHalf * 2) : VP_BASE_W,
+          visCols,
+          maxAllCols,
+          canCrossPan: isWide && (maxL - minL) > 4
+        };
+      }
+
+      function animateRealRecenter(targetL, durationMs = 260) {
+        const vp = el.realViewport;
+        if (realCanvasCtrl.recenterRaf) cancelAnimationFrame(realCanvasCtrl.recenterRaf);
+        const startL = vp.scrollLeft;
+        const dL = targetL - startL;
+        if (Math.abs(dL) < 1) return;
+        const t0 = performance.now();
+        const step = (now) => {
+          if (realCanvasCtrl.isDragging) { realCanvasCtrl.recenterRaf = null; return; }
+          const p = Math.min(1, (now - t0) / durationMs);
+          const ease = 1 - Math.pow(1 - p, 3);
+          vp.scrollLeft = startL + dL * ease;
+          if (p < 1) realCanvasCtrl.recenterRaf = requestAnimationFrame(step);
+          else { realCanvasCtrl.recenterRaf = null; updateRealEnvChip(); }
+        };
+        realCanvasCtrl.recenterRaf = requestAnimationFrame(step);
+      }
+
+      function updateRealEnvChip(envOpt) {
+        const env = envOpt || getRealEnvelope();
+        const isNarrowed = env.maxAllCols >= 5 && !env.canCrossPan;
+        if (env.canCrossPan) {
+          el.realEnvBadge.textContent = `视口 ${env.visCols}分支 · 动态宽 ${env.visSpan}pt · 双轴拖`;
+        } else if (isNarrowed) {
+          el.realEnvBadge.textContent = `视口 ${env.visCols}分支 · 已收窄 ${env.visSpan}pt · 锁横滑`;
+        } else {
+          el.realEnvBadge.textContent = `视口 ${env.visCols}分支 · 单屏 ${env.visSpan}pt · 锁横滑`;
+        }
+        el.realEnvBadge.classList.toggle('is-narrowed', isNarrowed);
+      }
+
+      function enforceRealDynamicEnvelope(immediate = false) {
+        const vp = el.realViewport;
+        const env = getRealEnvelope();
+        vp.classList.toggle('is-1d-lock', !env.canCrossPan);
+        updateRealEnvChip(env);
+        if (realCanvasCtrl.isDragging) return;
+        const clampedL = Math.max(env.minL, Math.min(env.maxL, vp.scrollLeft));
+        if (Math.abs(clampedL - vp.scrollLeft) > 1.5) {
+          if (immediate) vp.scrollLeft = clampedL;
+          else animateRealRecenter(clampedL, 260);
+        }
+      }
+
+      // Bind 2D Pointer Drag-to-Pan + Dynamic Horizontal Envelope + Edge Glow on RIGHT Real Phone
+      (function bindRealPan() {
+        const vp = el.realViewport;
+        let pan = null;
+        vp.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          if (realCanvasCtrl.recenterRaf) { cancelAnimationFrame(realCanvasCtrl.recenterRaf); realCanvasCtrl.recenterRaf = null; }
+          const rect = el.realPhone.getBoundingClientRect();
+          const sc = (rect.width / 402) || 1;
+          pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop, scale: sc, moved: false };
+          realCanvasCtrl.isDragging = true;
+        });
+        vp.addEventListener('pointermove', (e) => {
+          if (!pan || e.pointerId !== pan.id) return;
+          const dx = (e.clientX - pan.sx) / pan.scale;
+          const dy = (e.clientY - pan.sy) / pan.scale;
+          if (!pan.moved && Math.hypot(dx, dy) > 4) {
+            pan.moved = true;
+            vp.classList.add('is-panning');
+            try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          if (!pan.moved) return;
+          const env = getRealEnvelope();
+          const nextT = pan.st - dy;
+          const nextL = pan.sl - dx;
+          vp.scrollTop = Math.max(env.minT, Math.min(env.maxT, nextT));
+          if (nextT < env.minT - 10) flashPhoneEdge(el.realEdgeGlow, realCanvasCtrl, 'top');
+          else if (nextT > env.maxT + 10) flashPhoneEdge(el.realEdgeGlow, realCanvasCtrl, 'bottom');
+
+          if (env.canCrossPan) {
+            vp.scrollLeft = Math.max(env.minL, Math.min(env.maxL, nextL));
+            if (nextL < env.minL - 10) flashPhoneEdge(el.realEdgeGlow, realCanvasCtrl, 'left');
+            else if (nextL > env.maxL + 10) flashPhoneEdge(el.realEdgeGlow, realCanvasCtrl, 'right');
+          } else if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 12) {
+            flashPhoneEdge(el.realEdgeGlow, realCanvasCtrl, dx > 0 ? 'left' : 'right');
+          }
+          updateRealEnvChip();
+        });
+        const finishPan = (e) => {
+          if (!pan || e.pointerId !== pan.id) return;
+          pan = null;
+          realCanvasCtrl.isDragging = false;
+          vp.classList.remove('is-panning');
+          try { vp.releasePointerCapture(e.pointerId); } catch (_) {}
+          enforceRealDynamicEnvelope(false);
+        };
+        vp.addEventListener('pointerup', finishPan);
+        vp.addEventListener('pointercancel', finishPan);
+        vp.addEventListener('scroll', () => {
+          const env = getRealEnvelope();
+          updateRealEnvChip(env);
+          clearTimeout(realCanvasCtrl.scrollTimer);
+          realCanvasCtrl.scrollTimer = setTimeout(() => {
+            if (!realCanvasCtrl.isDragging) enforceRealDynamicEnvelope(false);
+          }, 110);
+        }, { passive: true });
+      })();
+
+      // Bind Smooth 2D Drag-to-Pan on LEFT Draft Phone (ignoring drag ports & buttons!)
+      (function bindDraftPan() {
+        const vp = el.draftViewport;
+        let pan = null;
+        vp.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          if (e.target.closest('[data-port-from]') || e.target.closest('button')) return;
+          const rect = el.draftPhone.getBoundingClientRect();
+          const sc = (rect.width / 402) || 1;
+          pan = { id: e.pointerId, sx: e.clientX, sy: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop, scale: sc, moved: false };
+        });
+        vp.addEventListener('pointermove', (e) => {
+          if (!pan || e.pointerId !== pan.id || dragLink) return;
+          const dx = (e.clientX - pan.sx) / pan.scale;
+          const dy = (e.clientY - pan.sy) / pan.scale;
+          if (!pan.moved && Math.hypot(dx, dy) > 5) {
+            pan.moved = true;
+            vp.classList.add('is-panning');
+            try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          if (!pan.moved) return;
+          const maxL = Math.max(0, vp.scrollWidth - vp.clientWidth);
+          const maxT = Math.max(0, vp.scrollHeight - vp.clientHeight);
+          const nextL = pan.sl - dx, nextT = pan.st - dy;
+          vp.scrollLeft = Math.max(0, Math.min(maxL, nextL));
+          vp.scrollTop = Math.max(0, Math.min(maxT, nextT));
+          if (nextL < -10) flashPhoneEdge(el.draftEdgeGlow, draftCanvasCtrl, 'left');
+          else if (nextL > maxL + 10) flashPhoneEdge(el.draftEdgeGlow, draftCanvasCtrl, 'right');
+          if (nextT < -10) flashPhoneEdge(el.draftEdgeGlow, draftCanvasCtrl, 'top');
+          else if (nextT > maxT + 10) flashPhoneEdge(el.draftEdgeGlow, draftCanvasCtrl, 'bottom');
+        });
+        const finishDraftPan = (e) => {
+          if (!pan || e.pointerId !== pan.id) return;
+          if (pan.moved) vp.dataset.justPannedAt = String(Date.now());
+          pan = null;
+          vp.classList.remove('is-panning');
+          try { vp.releasePointerCapture(e.pointerId); } catch (_) {}
+        };
+        vp.addEventListener('pointerup', finishDraftPan);
+        vp.addEventListener('pointercancel', finishDraftPan);
+      })();
 
       /* ========== DRAFT EVENTS & DRAG-TO-CONNECT ========== */
       let dragLink = null;
@@ -1737,6 +2090,7 @@
         el.draftDom.querySelectorAll('[data-draft-node]').forEach((card) => {
           card.addEventListener('click', (ev) => {
             if (ev.target.closest('[data-add-child]') || ev.target.closest('[data-port-from]')) return;
+            if (Date.now() - Number(el.draftViewport.dataset.justPannedAt || 0) < 160) return;
             ev.stopPropagation();
             state.selectedNodeId = card.dataset.draftNode;
             state.selectedEdgeId = null;
@@ -1844,7 +2198,7 @@
         if (!p) return;
         const targetRow = p.row + 1;
         const rowNodes = state.nodes.filter(n => n.row === targetRow);
-        if (rowNodes.length >= 10) { showDraftToast('单行最多 10 个分支'); return; }
+        if (rowNodes.length >= 12) { showDraftToast('单行最多 12 个分支'); return; }
         pushHistory();
         const nid = 'n' + (state.nextNodeSeq++);
         const chId = rowNodes[0]?.chapterId || p.chapterId;
@@ -1859,7 +2213,7 @@
 
       function addSiblingInRow(row) {
         const rowNodes = state.nodes.filter(n => n.row === row);
-        if (rowNodes.length >= 10) { showDraftToast('单行最多 10 个节点'); return; }
+        if (rowNodes.length >= 12) { showDraftToast('单行最多 12 个节点'); return; }
         pushHistory();
         const nid = 'n' + (state.nextNodeSeq++);
         const chId = rowNodes[0]?.chapterId || state.chapters[state.chapters.length - 1]?.id || 'c1';
@@ -2090,12 +2444,19 @@
       document.getElementById('btnModeSingleBus').addEventListener('click', () => setRealRoutingMode('singleBus'));
       document.getElementById('btnModeLegacy').addEventListener('click', () => setRealRoutingMode('legacy'));
 
+      const bezierSliderBox = document.getElementById('bezierSliderBox');
+      const rngBezier = document.getElementById('rngBezier');
+      const bezierValLbl = document.getElementById('bezierValLbl');
+
       function bindRealSwitch(id, key) {
         const sw = document.getElementById(id);
         sw.addEventListener('click', () => {
           state[key] = !state[key];
           sw.classList.toggle('is-on', state[key]);
-          if (key === 'useBezier') renderDraftPhone();
+          if (key === 'useBezier') {
+            bezierSliderBox.classList.toggle('is-disabled', !state.useBezier);
+            renderDraftPhone();
+          }
           renderRealPhone();
         });
       }
@@ -2103,6 +2464,13 @@
       bindRealSwitch('swAutoSort', 'autoSort');
       bindRealSwitch('swBezierCurve', 'useBezier');
       bindRealSwitch('swUnlockAll', 'unlockAll');
+
+      rngBezier.addEventListener('input', () => {
+        state.bezierTension = Number(rngBezier.value);
+        bezierValLbl.textContent = state.bezierTension.toFixed(2);
+        renderDraftPhone();
+        renderRealPhone();
+      });
 
       el.btnRunReal.addEventListener('click', () => runRealEnvironment(true));
       el.realStaleBanner.addEventListener('click', () => runRealEnvironment(true));
