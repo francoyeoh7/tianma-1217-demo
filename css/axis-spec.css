@@ -164,25 +164,13 @@
   opacity: 0.62 !important;
 }
 
-/* Stacked Crescent Cluster Dot (Exact Spec: 8.5x6pt = 6pt front solid white + 2.5pt right-offset 42% translucent white back crescent + 1.5pt dark cutout) */
+/* Unified Branch Dot style: merged cluster dots use the EXACT same clean 6pt single-dot appearance (no grey crescent!) */
 .avs-dot.is-cluster {
   width: 6px;
   height: 6px;
   background: #ffffff;
-  box-shadow: 0 0 0 1.5px #121215;
+  box-shadow: 0 0 0 1.4px rgba(10, 10, 14, 0.92);
   z-index: 6;
-}
-
-.avs-dot.is-cluster::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 2.5px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.44);
-  z-index: -1;
 }
 
 /* Cluster count micro-pills removed per UI spec (clean pure crescent icon only!) */

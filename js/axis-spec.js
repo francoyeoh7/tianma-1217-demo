@@ -1380,9 +1380,17 @@
       let offsetX = 0;
       if (effectiveMode === 'normal') {
         if (isOverflow) {
-          const desiredThumbX = ovTimeToScreenX(targetTotal);
           const maxOff = Math.max(0, totalInnerW - frontierX);
-          offsetX = Math.max(0, Math.min(maxOff, playheadInnerX - desiredThumbX));
+          if (customDetailOffset !== null) {
+            // Direct 1:1 local scrub (non-long-press): keep local track rock-solid under finger, only pan gently near edges!
+            offsetX = Math.max(0, Math.min(maxOff, customDetailOffset));
+            const sx = playheadInnerX - offsetX;
+            if (sx < 36) offsetX = Math.max(0, playheadInnerX - 36);
+            else if (sx > frontierX - 10) offsetX = Math.min(maxOff, playheadInnerX - (frontierX - 10));
+          } else {
+            const desiredThumbX = ovTimeToScreenX(targetTotal);
+            offsetX = Math.max(0, Math.min(maxOff, playheadInnerX - desiredThumbX));
+          }
         }
       } else if (effectiveMode === 'overview') {
         offsetX = 0;
@@ -1603,7 +1611,9 @@
 
       const layout = this._av2ComputeLayout(av2.mode, av2.detailIdx, vpW, segs, targetTotal, furthestTotal, customDetailOffset, anchorThumbScreenX);
       av2.lastLayout = layout;
-      if (layout.mode === 'detail') av2.detailOffsetX = layout.offsetX;
+      if (layout.mode === 'detail' || (layout.mode === 'normal' && this.state.scrubbing)) {
+        av2.detailOffsetX = layout.offsetX;
+      }
 
       if (animate) this._av2TriggerAnimate();
 
@@ -1770,9 +1780,9 @@
         this._updateAv2Hud(`全览稳定 · ${tplTxt} · ${clInfo}`, 'overview');
       } else {
         const lbl = this.state.scrubbing
-          ? `1:1 拖动 · 未超屏`
-          : `${tplTxt} · ${segs.length}段 · ${layout.isOverflow ? '常态右延' : '基准生长中'}`;
-        this._updateAv2Hud(lbl, this.state.scrubbing ? 'overview' : 'normal');
+          ? (layout.isOverflow ? '直接拖动 · 局部1:1精调（长按唤起全览）' : '1:1 拖动 · 未超屏')
+          : `${tplTxt} · ${segs.length}段 · ${layout.isOverflow ? '常态右延（长按进全览）' : '基准生长中'}`;
+        this._updateAv2Hud(lbl, this.state.scrubbing ? 'detail' : 'normal');
       }
 
       return layout;
@@ -1849,7 +1859,9 @@
           avs.previewHintEl.textContent = '全览粗定位 · 停顿 0.45s 局部放大（展开节点与段落）';
         } else {
           avs.previewHintEl.dataset.state = 'normal';
-          avs.previewHintEl.textContent = '未超单屏 · 1:1 绝对跟手拖动';
+          avs.previewHintEl.textContent = lay && lay.isOverflow
+            ? '局部 1:1 精细拖动 · 按住不动长按可唤起全览'
+            : '未超单屏 · 1:1 绝对跟手拖动';
         }
       }
     }
@@ -1858,8 +1870,8 @@
     _bindRailInteraction() {
       const av2 = this._ensureAv2();
       const avs = this._ensureAvs();
-      const HOLD_ACTIVATE_MS = 180;
-      const DRAG_ACTIVATE_PX = 6;
+      const HOLD_ACTIVATE_MS = 260;    // Long-press (>=260ms stationary) exclusively activates Full Overview!
+      const DRAG_ACTIVATE_PX = 6;      // Immediate drag (>6px before 260ms) stays in local 1:1 fine scrub (NO overview!)
       const DWELL_MOVE_MIN_PX = 12;
       const DWELL_JITTER_PX = 4;
       const DWELL_MAX_VEL = 18;
@@ -1959,26 +1971,28 @@
         }, 45);
       };
 
-      const activateScrub = (ptrX) => {
+      const activateScrub = (ptrX, source = 'direct') => {
         const drag = av2.drag;
         if (!drag || drag.activated) return;
         clearTimeout(av2.holdTimer);
         av2.holdTimer = null;
         drag.activated = true;
         drag.activatedPtrX = ptrX;
+        drag.source = source;
         this.state.scrubbing = true;
         this._syncClasses();
-        vibrate(8);
 
         const { segs, furthestTotal, targetTotal } = this._av2GetWatchedSegments(drag.origNodeId, drag.origTime);
         const vpW = this._av2GetViewportWidth();
         const normProbe = this._av2ComputeLayout('normal', null, vpW, segs, targetTotal, furthestTotal);
         const isOverflow = Boolean(normProbe && normProbe.isOverflow);
 
-        if (isOverflow) {
+        // STRICT RULE: ONLY long-press activates Full Overview; direct drag ALWAYS stays in local 1:1 fine scrub!
+        if (source === 'longpress' && isOverflow) {
+          vibrate(14);
           av2.mode = 'overview';
           avs.activeClusterId = null;
-          let ovLayout = this._av2Render(drag.origNodeId, drag.origTime, true);
+          const ovLayout = this._av2Render(drag.origNodeId, drag.origTime, true);
           drag.anchorPtrX = ptrX;
           drag.anchorScreenX = ovLayout ? ovLayout.thumbScreenX : 0;
           drag.activatedThumbX = drag.anchorScreenX;
@@ -1987,15 +2001,17 @@
           drag.dwellSince = 0;
           drag.curVel = 0;
           drag.lastMoveAt = performance.now();
-          // Direction B: No proximity morph on activation — start dwell loop cleanly!
           startDwellLoop();
         } else {
+          vibrate(6);
           av2.mode = 'normal';
           const normLayout = this._av2Render(drag.origNodeId, drag.origTime, false);
           drag.anchorPtrX = ptrX;
           drag.anchorScreenX = normLayout ? normLayout.thumbScreenX : 0;
+          drag.directAnchorInnerX = normLayout ? normLayout.playheadInnerX : 0;
           drag.activatedThumbX = drag.anchorScreenX;
           drag.lastThumbScreenX = drag.anchorScreenX;
+          av2.detailOffsetX = normLayout ? normLayout.offsetX : 0;
         }
         this._av2UpdatePreview(drag.currentTotal, segs, furthestTotal, null);
       };
@@ -2045,7 +2061,7 @@
 
         av2.holdTimer = setTimeout(() => {
           if (av2.drag && av2.drag.id === e.pointerId && !av2.drag.activated) {
-            activateScrub(av2.drag.lastPtrX);
+            activateScrub(av2.drag.lastPtrX, 'longpress');
           }
         }, HOLD_ACTIVATE_MS);
       });
@@ -2072,7 +2088,7 @@
         drag.lastPtrX = pt.x;
 
         if (!drag.activated) {
-          if (Math.abs(pt.x - drag.startX) > DRAG_ACTIVATE_PX) activateScrub(pt.x);
+          if (Math.abs(pt.x - drag.startX) > DRAG_ACTIVATE_PX) activateScrub(pt.x, 'direct');
           return;
         }
 
@@ -2089,7 +2105,54 @@
         const isTrialLocked = this.state.trialMode && !this.state.purchased;
         const blockMsg = isTrialLocked ? '不可拖入未解锁区块' : '剧情还未解锁';
 
-        if (av2.mode === 'overview' || av2.mode === 'normal') {
+        if (av2.mode === 'normal') {
+          // Direct 1:1 local fine scrub (never entered overview!): scrub smoothly on natural-scale local track (easy -10s seek!)
+          const layout = av2.lastLayout || this._av2Render(drag.origNodeId, drag.origTime, false);
+          if (!layout) return;
+
+          const dx = pt.x - drag.anchorPtrX;
+          let desiredInnerX = (drag.directAnchorInnerX ?? layout.playheadInnerX) + dx;
+          if (desiredInnerX > layout.furthestInnerX + 4) {
+            this._av2ShowBlockBubble(blockMsg);
+            desiredInnerX = layout.furthestInnerX;
+            if (pt.x > drag.vpLeft + layout.frontierX + 10) {
+              drag.anchorPtrX = pt.x;
+              drag.directAnchorInnerX = layout.furthestInnerX;
+            }
+          } else if (desiredInnerX < 0) {
+            desiredInnerX = 0;
+            if (pt.x < drag.vpLeft - 6) {
+              drag.anchorPtrX = pt.x;
+              drag.directAnchorInnerX = 0;
+            }
+          }
+          desiredInnerX = Math.max(0, Math.min(layout.furthestInnerX, desiredInnerX));
+
+          const rawScreenX = desiredInnerX - layout.offsetX;
+          const snapped = this._av2ApplyMagneticSnap(rawScreenX, layout);
+          let nextTotal;
+          if (snapped) {
+            if (av2.snappedBranchId !== snapped.branchId) {
+              vibrate(10);
+              av2.snappedBranchId = snapped.branchId;
+              av2.snappedNodeIdx = snapped.idx;
+            }
+            nextTotal = snapped.time;
+          } else {
+            av2.snappedBranchId = null;
+            av2.snappedNodeIdx = null;
+            nextTotal = layout.innerXToTime(desiredInnerX);
+          }
+
+          drag.currentTotal = Math.max(0, Math.min(furthestTotal, nextTotal));
+          const res = this._av2ResolveTotal(drag.currentTotal, segs);
+          const updated = this._av2Render(res.nodeId, res.localTime, false, av2.detailOffsetX);
+          if (updated) drag.lastThumbScreenX = updated.thumbScreenX;
+          this._av2UpdatePreview(res.total, segs, furthestTotal, av2.snappedBranchId);
+          return;
+        }
+
+        if (av2.mode === 'overview') {
           let layout = av2.lastLayout || this._av2Render(drag.origNodeId, drag.origTime, false);
           if (!layout) return;
 
