@@ -1,0 +1,148 @@
+/* ==========================================================================
+ * Option B Standalone Demo Styles — Decoupled Overview & Branch Dots
+ *   - Dense Overview (node gap < 16pt):
+ *       Mode "pure": fuses into one clean uninterrupted red coarse-seek bar
+ *       Mode "chapter": hides dense branch dots, keeps only subtle chapter dividers
+ *   - Sparse Overview (node gap >= 16pt): keeps branch dots visible & snappable
+ *   - Detail-Expand (dwell): smoothly reveals focused segment's branch dots + magnetic snap
+ * ========================================================================== */
+
+/* --- Dense Overview: Pure Continuous Red Bar (zero dot clutter!) --- */
+.tp-root.avb-enabled .av2-rail-root.is-dense-overview .av2-inner {
+  gap: 0 !important;
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-dense-overview .av2-seg {
+  border-radius: 0;
+  height: 6px;
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-dense-overview .av2-seg:first-child {
+  border-top-left-radius: 20px;
+  border-bottom-left-radius: 20px;
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-dense-overview .av2-seg.is-last-seg {
+  border-top-right-radius: 20px;
+  border-bottom-right-radius: 20px;
+}
+
+/* Hide all dense segment branch/game dots cleanly in dense overview */
+.tp-root.avb-enabled .av2-rail-root.is-dense-overview .av2-node {
+  width: 0 !important;
+  height: 0 !important;
+  opacity: 0 !important;
+  transform: scale(0) !important;
+  box-shadow: none !important;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* --- Dense Overview: Chapter Dividers Only Mode --- */
+.avb-chap-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-dense-overview.is-denoise-chapter .avb-chap-ticks {
+  opacity: 1;
+}
+
+.avb-chap-tick {
+  position: absolute;
+  top: 50%;
+  width: 2.5px;
+  height: 11px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.75);
+  transform: translate(-50%, -50%);
+}
+
+.avb-chap-tick.is-unreached {
+  background: rgba(255, 255, 255, 0.34);
+}
+
+/* --- Detail-Expand Mode: Crisp Reveal of Local Segment Branch Dots + Magnetic Snap --- */
+.tp-root.avb-enabled .av2-rail-root.is-detail .av2-node {
+  opacity: 0.28;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-detail .av2-node.is-local-node {
+  opacity: 1;
+  transform: scale(1.55);
+  box-shadow: 0 0 0 2.5px rgba(255, 37, 37, 0.45), 0 0 10px rgba(255, 58, 58, 0.65);
+  z-index: 6;
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-detail .av2-node.is-local-node.is-unreached:not(.is-game) {
+  background: #ff6b6b;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.4), 0 0 8px rgba(255, 58, 58, 0.5);
+}
+
+.tp-root.avb-enabled .av2-rail-root.is-detail .av2-node.is-local-node.is-game {
+  transform: rotate(45deg) scale(1.25);
+  background: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.75);
+}
+
+/* Lift scrub preview slightly in Option B so .avb-scrub-hint never overlaps .av2-detail-label above the rail */
+.tp-root.avb-enabled .tp-scrub-preview {
+  bottom: 134px;
+}
+
+.tp-root.avb-enabled.mode-landscape .tp-scrub-preview {
+  bottom: 98px;
+}
+
+/* --- Subtle Micro-Status Tag inside Scrub Preview (explains current Option B state at a glance) --- */
+.avb-scrub-hint {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 16, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+  transition: border-color 180ms ease, color 180ms ease;
+}
+
+.avb-scrub-hint[data-state="dense"] {
+  border-color: rgba(255, 84, 84, 0.42);
+  color: rgba(255, 224, 224, 0.94);
+}
+
+.avb-scrub-hint[data-state="detail"] {
+  border-color: rgba(255, 169, 77, 0.55);
+  color: #ffe0b2;
+}
+
+.avb-scrub-hint[data-state="snap"] {
+  border-color: rgba(56, 189, 248, 0.6);
+  color: #bae6fd;
+}
+
+.avb-scrub-hint[data-state="sparse"] {
+  border-color: rgba(74, 222, 128, 0.45);
+  color: #dcfce7;
+}
+
+/* Green accent dot for sparse overview in top-left HUD */
+.av2-state-hud[data-mode="sparse"] .av2-state-dot {
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}
+
+.av2-state-hud[data-mode="sparse"] {
+  border-color: rgba(74, 222, 128, 0.48);
+}

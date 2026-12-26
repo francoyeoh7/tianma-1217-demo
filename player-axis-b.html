@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="manifest" href="manifest.json" />
+  <title>天马互动剧场 · 方案B 独立 Demo（全览自动降噪 / 局部精调浮现分支点）</title>
+  <link rel="stylesheet" href="css/base.css" />
+  <link rel="stylesheet" href="css/player.css?v=6" />
+  <link rel="stylesheet" href="css/axis-v2.css?v=6" />
+  <link rel="stylesheet" href="css/axis-b.css?v=1" />
+</head>
+<body>
+  <div class="tm-workspace">
+    <!-- External Desktop Inspector Bar (reparented inside tmPhone on mobile; revealed via invisible top-left tap) -->
+    <div class="tm-dock" id="tmDock" role="toolbar" aria-label="方案B 独立体验切换">
+      <a class="tm-dock-brand" href="player-axis-b.html">
+        <span class="tm-dock-mark" style="background:linear-gradient(135deg,#ff3a3a,#f59e0b)">B</span>
+        <span>方案B · 全览与圆点解耦</span>
+      </a>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn is-active" id="btnPortrait">竖屏短剧</button>
+      <button type="button" class="tm-dock-btn" id="btnLandscape">横屏影游</button>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn is-active" id="btnDense32">高频短段(32段·自动降噪)</button>
+      <button type="button" class="tm-dock-btn" id="btnSparse10">稀疏长段(10段·保留圆点)</button>
+      <button type="button" class="tm-dock-btn" id="btnUltra48">极限高频(48段·28分支)</button>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn is-active" id="btnStylePure">全览:纯红条</button>
+      <button type="button" class="tm-dock-btn" id="btnStyleChap">全览:仅留章节分隔</button>
+      <span class="tm-dock-sep"></span>
+      <button type="button" class="tm-dock-btn" id="btnTrial">试看橘块</button>
+      <button type="button" class="tm-dock-btn is-active" id="btnToggleHud">状态标:开</button>
+      <button type="button" class="tm-dock-btn" id="btnTree">章节与剧情树</button>
+      <button type="button" class="tm-dock-btn" id="btnEnding">完结推荐</button>
+      <button type="button" class="tm-dock-btn" id="btnFullscreen">真机全屏</button>
+    </div>
+
+    <div class="tm-stage-wrap">
+      <div class="tm-phone" id="tmPhone">
+        <div class="tm-screen" id="tmPlayerMount"></div>
+
+        <!-- Invisible top-left trigger zone on mobile (tap top-left corner to open dock & switch presets/styles!) -->
+        <button type="button" class="tm-mobile-dock-toggle" id="btnMobileDock" aria-label="打开调试面板" aria-expanded="false"></button>
+
+        <!-- Exact iPhone 402x62 Status Bar -->
+        <div class="tm-statusbar" aria-hidden="true">
+          <div class="tm-status-time">9:41</div>
+          <div class="tm-status-island"></div>
+          <div class="tm-status-levels">
+            <span class="tm-signal"><span></span><span></span><span></span><span></span></span>
+            <img class="tm-status-wifi" src="assets/figma/81069463d264ce5008548221269186b2e9fd7739.svg" alt="" />
+            <img class="tm-status-bat" src="assets/figma/6ca8383b42e80004f4de03e375ecc7f3c40d0636.svg" alt="" />
+          </div>
+        </div>
+        <div class="tm-home-indicator" aria-hidden="true"></div>
+        <div class="tm-toast" id="tmGlobalToast" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="tm-hint-bar">
+      <b>方案B 核心体验：</b>
+      默认 <b>32段短视频(18分支)</b> ·
+      长按底条进入全览 → 间距 <b>&lt;16pt 自动隐藏密集圆点</b>（干净红条 / 仅留章节分隔，顺滑粗定位不卡磁吸）·
+      拖移后停顿 <b>0.6s 进入局部精调</b> → <b>浮现当前段分支圆点并开启磁吸</b>（快滑退回干净全览）·
+      手机点<b>左上角</b>可切「稀疏长段(保留圆点) / 仅留章节分隔 / 极限48段」
+    </div>
+  </div>
+
+  <script src="js/assets.js"></script>
+  <script src="js/data.js?v=6"></script>
+  <script src="js/player.js?v=6"></script>
+  <script src="js/axis-v2.js?v=6"></script>
+  <script src="js/axis-b.js?v=1"></script>
+  <script>
+    (function () {
+      const phone = document.getElementById('tmPhone');
+      const mount = document.getElementById('tmPlayerMount');
+      const byId = (id) => document.getElementById(id);
+      let demoBalance = 1024;
+      let manualLandscapeLock = false;
+      let player = null;
+
+      function getLiveViewport() {
+        const vv = window.visualViewport;
+        const baseW = Math.round(vv ? vv.width : window.innerWidth);
+        const baseH = Math.round(vv ? vv.height : window.innerHeight);
+        const isStandalone = window.navigator.standalone === true
+          || window.matchMedia('(display-mode: standalone)').matches
+          || window.matchMedia('(display-mode: fullscreen)').matches;
+        return { w: baseW, h: baseH, standalone: isStandalone };
+      }
+
+      function isRealMobile() {
+        const { w, h } = getLiveViewport();
+        return Math.min(w, h) <= 500 || window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+      }
+
+      const workspaceEl = document.querySelector('.tm-workspace');
+      const dockElGlobal = byId('tmDock');
+
+      function syncMobileLayout(fromResize = false) {
+        const { w: vw, h: vh, standalone } = getLiveViewport();
+        const mobile = isRealMobile();
+        const isPhysLand = vw > vh + 40;
+        const isPhysPort = vh > vw + 40;
+
+        if (mobile) {
+          if (standalone) {
+            document.documentElement.style.width = '';
+            document.documentElement.style.height = '';
+            document.body.style.width = '';
+            document.body.style.height = '';
+            workspaceEl.style.width = '';
+            workspaceEl.style.height = '';
+          } else {
+            document.documentElement.style.width = vw + 'px';
+            document.documentElement.style.height = vh + 'px';
+            document.body.style.width = vw + 'px';
+            document.body.style.height = vh + 'px';
+            workspaceEl.style.width = vw + 'px';
+            workspaceEl.style.height = vh + 'px';
+          }
+          const bw = workspaceEl.clientWidth || vw;
+          const bh = workspaceEl.clientHeight || vh;
+          if (dockElGlobal && dockElGlobal.parentElement !== phone) {
+            phone.appendChild(dockElGlobal);
+          }
+          if (fromResize && player) {
+            if (isPhysLand) {
+              manualLandscapeLock = false;
+              if (player.state.mode !== 'landscape') {
+                player.setMode('landscape', { preserveDrawer: true });
+                return;
+              }
+            } else if (isPhysPort && !manualLandscapeLock && player.state.mode === 'landscape') {
+              player.setMode('portrait', { preserveDrawer: true });
+              return;
+            }
+          }
+          const isLand = phone.classList.contains('is-landscape');
+          const needRotate = isLand && bh > bw;
+          phone.classList.toggle('is-mobile-rotated', needRotate);
+          phone.style.width = '';
+          phone.style.height = '';
+          if (needRotate) {
+            phone.style.setProperty('--tm-rot-w', bh + 'px');
+            phone.style.setProperty('--tm-rot-h', bw + 'px');
+          } else {
+            phone.style.removeProperty('--tm-rot-w');
+            phone.style.removeProperty('--tm-rot-h');
+          }
+          phone.style.transform = '';
+          if (player && player._av2Render) requestAnimationFrame(() => player._av2Render(null, null, false));
+          return;
+        }
+
+        document.documentElement.style.width = '';
+        document.documentElement.style.height = '';
+        document.body.style.width = '';
+        document.body.style.height = '';
+        workspaceEl.style.width = '';
+        workspaceEl.style.height = '';
+        phone.style.width = '';
+        phone.style.height = '';
+        phone.style.removeProperty('--tm-rot-w');
+        phone.style.removeProperty('--tm-rot-h');
+        if (dockElGlobal && dockElGlobal.parentElement !== workspaceEl) {
+          workspaceEl.insertBefore(dockElGlobal, workspaceEl.firstChild);
+        }
+        phone.classList.remove('is-mobile-rotated');
+        const isLand = phone.classList.contains('is-landscape');
+        const wrap = phone.parentElement;
+        const targetW = isLand ? 874 : 402;
+        const targetH = isLand ? 402 : 874;
+        const s = Math.min(1, (wrap.clientWidth - 28) / targetW, (wrap.clientHeight - 28) / targetH);
+        phone.style.transform = `scale(${s.toFixed(4)})`;
+        if (player && player._av2Render) requestAnimationFrame(() => player._av2Render(null, null, false));
+      }
+
+      window.updatePhoneScale = () => syncMobileLayout(false);
+      window.addEventListener('resize', () => syncMobileLayout(true));
+      window.addEventListener('orientationchange', () => setTimeout(() => syncMobileLayout(true), 100));
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => syncMobileLayout(true));
+      }
+
+      const urlParams = new URLSearchParams(window.location.search);
+      const physLandscapeOnLoad = isRealMobile() && window.innerWidth > window.innerHeight + 40;
+      const initMode = (urlParams.get('mode') === 'landscape' || physLandscapeOnLoad) ? 'landscape' : 'portrait';
+      if (urlParams.get('mode') === 'landscape' && isRealMobile() && window.innerHeight > window.innerWidth) {
+        manualLandscapeLock = true;
+      }
+      const initPreset = ['dense32', 'sparse10', 'ultra48'].includes(urlParams.get('preset')) ? urlParams.get('preset') : 'dense32';
+      const initStyle = urlParams.get('style') === 'chapter' ? 'chapter' : 'pure';
+      const baseEp = initMode === 'landscape' ? window.TM_DATA.LANDSCAPE_EPISODE : window.TM_DATA.PORTRAIT_EPISODE;
+      const initEp = window.TM_BUILD_AXIS_B_EPISODE(baseEp, initPreset);
+      const lastIdx = initEp.initialPath.length - 1;
+      const lastDur = initEp.nodes[initEp.initialPath[lastIdx]]?.dur || 20;
+      const initT = Math.max(4, Math.round(lastDur * 0.68));
+
+      phone.classList.toggle('is-landscape', initMode === 'landscape');
+      byId('btnPortrait').classList.toggle('is-active', initMode === 'portrait');
+      byId('btnLandscape').classList.toggle('is-active', initMode === 'landscape');
+
+      player = new window.TianmaPlayerAxisB(mount, {
+        episode: initEp,
+        trialMode: false,
+        showGuideOnStart: false,
+        showHud: true,
+        preset: initPreset,
+        denoiseStyle: initStyle,
+        onOrientationChange: (mode) => {
+          phone.classList.toggle('is-landscape', mode === 'landscape');
+          byId('btnPortrait').classList.toggle('is-active', mode === 'portrait');
+          byId('btnLandscape').classList.toggle('is-active', mode === 'landscape');
+          syncMobileLayout(false);
+        },
+        wallet: {
+          getBalance: () => demoBalance,
+          spend: (n) => { demoBalance = Math.max(0, demoBalance - n); return true; }
+        },
+        onClose: () => player.showToast('已自动保存进度')
+      });
+      player.state.furthestPathIndex = lastIdx;
+      player.state.furthestTimeInLast = initT;
+      player.state.currentTime = initT;
+      player._renderAll();
+      window.__tmPlayer = player;
+      syncMobileLayout(false);
+
+      function syncPresetBtns(p) {
+        byId('btnDense32').classList.toggle('is-active', p === 'dense32');
+        byId('btnSparse10').classList.toggle('is-active', p === 'sparse10');
+        byId('btnUltra48').classList.toggle('is-active', p === 'ultra48');
+      }
+      function syncStyleBtns(st) {
+        byId('btnStylePure').classList.toggle('is-active', st === 'pure');
+        byId('btnStyleChap').classList.toggle('is-active', st === 'chapter');
+      }
+      syncPresetBtns(initPreset);
+      syncStyleBtns(initStyle);
+
+      byId('btnPortrait').addEventListener('click', () => {
+        manualLandscapeLock = false;
+        player.setMode('portrait', { preserveDrawer: true });
+      });
+      byId('btnLandscape').addEventListener('click', () => {
+        if (isRealMobile() && window.innerHeight > window.innerWidth) manualLandscapeLock = true;
+        player.setMode('landscape', { preserveDrawer: true });
+      });
+      byId('btnDense32').addEventListener('click', () => { syncPresetBtns('dense32'); player.setDensityPreset('dense32'); });
+      byId('btnSparse10').addEventListener('click', () => { syncPresetBtns('sparse10'); player.setDensityPreset('sparse10'); });
+      byId('btnUltra48').addEventListener('click', () => { syncPresetBtns('ultra48'); player.setDensityPreset('ultra48'); });
+      byId('btnStylePure').addEventListener('click', () => {
+        syncStyleBtns('pure');
+        player.setDenoiseStyle('pure');
+        player.showToast('全览降噪样式：纯红条（隐藏全部密集圆点）');
+      });
+      byId('btnStyleChap').addEventListener('click', () => {
+        syncStyleBtns('chapter');
+        player.setDenoiseStyle('chapter');
+        player.showToast('全览降噪样式：仅保留章节分隔点');
+      });
+      byId('btnTrial').addEventListener('click', () => {
+        const next = !player.state.trialMode;
+        byId('btnTrial').classList.toggle('is-active', next);
+        player.setTrialMode(next);
+      });
+      let hudOn = true;
+      byId('btnToggleHud').addEventListener('click', () => {
+        hudOn = !hudOn;
+        byId('btnToggleHud').classList.toggle('is-active', hudOn);
+        byId('btnToggleHud').textContent = hudOn ? '状态标:开' : '状态标:关';
+        player.setAv2HudVisible(hudOn);
+      });
+      byId('btnTree').addEventListener('click', () => player.openTreeDrawer());
+      byId('btnEnding').addEventListener('click', () => player.triggerEnding());
+      byId('btnFullscreen').addEventListener('click', () => {
+        const el = document.documentElement;
+        if (!document.fullscreenElement) {
+          (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el)?.catch?.(() => {});
+        } else {
+          (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+        }
+      });
+
+      const dockEl = byId('tmDock');
+      const mobileToggleBtn = byId('btnMobileDock');
+      const closeMobileDock = () => {
+        if (!dockEl) return;
+        dockEl.classList.remove('is-mobile-open');
+        if (mobileToggleBtn) mobileToggleBtn.setAttribute('aria-expanded', 'false');
+      };
+      if (mobileToggleBtn && dockEl) {
+        mobileToggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const open = dockEl.classList.toggle('is-mobile-open');
+          mobileToggleBtn.setAttribute('aria-expanded', String(open));
+        });
+        dockEl.addEventListener('click', (e) => {
+          if (e.target.closest('button')) closeMobileDock();
+        });
+      }
+      document.addEventListener('pointerdown', (e) => {
+        if (dockEl && dockEl.classList.contains('is-mobile-open') && !e.target.closest('#tmDock') && !e.target.closest('#btnMobileDock')) {
+          e.stopPropagation();
+          e.preventDefault();
+          closeMobileDock();
+        }
+      }, true);
+    })();
+  </script>
+</body>
+</html>
