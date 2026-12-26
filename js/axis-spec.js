@@ -48,6 +48,25 @@
     } catch (_) {}
   }
 
+  // Strict intentional-flick detector: only a deliberate, sustained, straight one-way fast fling
+  // (>= 650pt/s over >= 110ms covering >= 85pt with >= 94% straightness) exits fine-tune back to overview!
+  function isIntentionalOverviewFlick(samples) {
+    if (!samples || samples.length < 4) return false;
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+    const dt = last.t - first.t;
+    const dx = Math.abs(last.x - first.x);
+    if (dt < 110 || dx < 85 || dx * 1000 < 650 * dt) return false;
+    let travel = 0;
+    for (let i = 1; i < samples.length; i++) {
+      travel += Math.abs(samples[i].x - samples[i - 1].x);
+    }
+    if (travel <= 0 || dx < travel * 0.94) return false;
+    const mid = samples.find(p => p.t >= first.t + dt / 2);
+    if (!mid) return false;
+    return Math.abs(mid.x - first.x) >= dx * 0.25 && Math.abs(last.x - mid.x) >= dx * 0.22;
+  }
+
   /* ========== 7 SPEC-ALIGNED SCENARIO PRESET BUILDER (DIRECTION B: UNIFIED DWELL ZOOM) ========== */
   const PRESET_META = {
     mixed10s10m: {
@@ -1186,27 +1205,27 @@
           }
         } else {
           // Detail-expand (Direction B unified 0.45s dwell!):
-          // - If dwelled on a CLUSTER DOT or MERGED GROUP -> unfold ALL segments in that range cleanly so every hidden dot & segment pops open!
-          // - If dwelled on a SINGLE SEGMENT -> expand that segment smoothly to ~84% of viewport width!
+          // Expand every segment cleanly around the focused neighborhood so the track scales up smoothly
+          // around the exact playhead (0.00px thumb shift!) and stays stable as you scrub across adjacent segments!
           const grp = avs.expandedGroupRange;
+          const subMin = isPortrait ? 52 : 82;
           if (grp && grp.length === 2 && grp[1] > grp[0]) {
             const [gs, ge] = grp;
             const cnt = ge - gs + 1;
             const targetGrpW = Math.round(safeVpW * 0.84) - Math.max(0, (cnt - 1) * SEG_GAP);
             const sumNat = Math.max(1, segs.slice(gs, ge + 1).reduce((a, s) => a + naturalWidths[s.idx], 0));
-            const subMin = isPortrait ? 46 : 74;
-            widths = ovUnitWidths.map((w, i) => {
+            widths = segs.map((s, i) => {
               if (i >= gs && i <= ge) {
                 return Math.max(subMin, (naturalWidths[i] / sumNat) * targetGrpW);
               }
-              return Math.max(isPortrait ? 24 : 34, w);
+              return Math.max(subMin, Math.round(naturalWidths[i] * 0.95));
             });
           } else {
             const focus = Math.max(0, Math.min(segs.length - 1, detailIdx ?? 0));
             const maxDetailW = Math.round(safeVpW * 0.84);
             const minDetailW = Math.min(maxDetailW, isPortrait ? 240 : 420);
             const expandedW = Math.max(minDetailW, Math.min(maxDetailW, Math.round(naturalWidths[focus] * 1.75)));
-            widths = ovUnitWidths.map((w, i) => (i === focus ? expandedW : Math.max(isPortrait ? 24 : 34, w)));
+            widths = segs.map((s, i) => (i === focus ? expandedW : Math.max(subMin, Math.round(naturalWidths[i] * 0.95))));
           }
         }
         avs.lastFisheyeActive = fisheyeActive;
@@ -1369,30 +1388,19 @@
         offsetX = 0;
       } else {
         const detailVpW = safeVpW;
-        const maxOff = Math.max(0, totalInnerW - (detailVpW - 10));
+        const maxOff = Math.max(0, totalInnerW - detailVpW);
         if (customDetailOffset !== null) {
           offsetX = Math.max(0, Math.min(maxOff, customDetailOffset));
           const sx = playheadInnerX - offsetX;
           if (sx < 36) offsetX = Math.max(0, playheadInnerX - 36);
           else if (sx > detailVpW - 36) offsetX = Math.min(maxOff, playheadInnerX - (detailVpW - 36));
         } else {
-          const grp = avs.expandedGroupRange;
-          const focusStart = (grp && grp.length === 2) ? visualBars[grp[0]] : visualBars[Math.max(0, Math.min(visualBars.length - 1, detailIdx ?? 0))];
-          const focusEnd = (grp && grp.length === 2) ? visualBars[grp[1]] : focusStart;
-          if (focusStart && focusEnd) {
-            const prefThumbX = anchorThumbScreenX !== null
-              ? Math.max(36, Math.min(detailVpW - 36, anchorThumbScreenX))
-              : detailVpW / 2;
-            offsetX = playheadInnerX - prefThumbX;
-            const spanW = focusEnd.end - focusStart.x;
-            if (spanW <= detailVpW - 36) {
-              if (focusStart.x - offsetX < 18) offsetX = focusStart.x - 18;
-              if (focusEnd.end - offsetX > detailVpW - 18) offsetX = focusEnd.end - (detailVpW - 18);
-            }
-            if (playheadInnerX - offsetX < 28) offsetX = playheadInnerX - 28;
-            if (playheadInnerX - offsetX > detailVpW - 28) offsetX = playheadInnerX - (detailVpW - 28);
-            offsetX = Math.max(0, Math.min(maxOff, offsetX));
-          }
+          // ZERO-JUMP ANCHOR: Keep thumb pinned at the EXACT screen X where the user's finger paused!
+          // The expanded track glides outward symmetrically around the user's finger (0.00px lateral jump!).
+          const prefThumbX = anchorThumbScreenX !== null
+            ? Math.max(0, Math.min(detailVpW, anchorThumbScreenX))
+            : detailVpW / 2;
+          offsetX = Math.max(0, Math.min(maxOff, playheadInnerX - prefThumbX));
         }
       }
 
@@ -1856,9 +1864,8 @@
       const DWELL_JITTER_PX = 4;
       const DWELL_MAX_VEL = 18;
       const DWELL_HOLD_MS = 450;       // Direction B Unified Dwell: 0.45s zooms open cluster dots, merged containers, OR long segments!
-      const FAST_RETURN_VEL = 240;
-      const FAST_RETURN_MS = 70;
-      const MODE_COOLDOWN_MS = 300;
+      const DETAIL_GUARD_MS = 450;     // Grace window after entering detail mode so initial finger motion NEVER kicks you out!
+      const MODE_COOLDOWN_MS = 320;
       let degDrag = null;
 
       const clearTimers = () => {
@@ -1928,6 +1935,8 @@
             av2.mode = 'detail';
             av2.detailIdx = res.segIdx;
             av2.cooldownUntil = now + MODE_COOLDOWN_MS;
+            drag.detailGuardUntil = now + DETAIL_GUARD_MS;
+            drag.detailSwipeSamples = [];
             avs.activeClusterId = null;
             drag.dwellSince = 0;
             drag.fastSince = 0;
@@ -2162,16 +2171,22 @@
         }
 
         if (av2.mode === 'detail') {
-          const vel = drag.curVel;
-          if (vel >= FAST_RETURN_VEL) {
-            if (!drag.fastSince) drag.fastSince = now;
-            if (now - drag.fastSince >= FAST_RETURN_MS && now >= av2.cooldownUntil) {
+          // Only a deliberate, sustained, straight fast fling (>=650pt/s, >=110ms, >=85pt) after the 450ms guard
+          // returns to overview — normal slow/medium fine scrubbing will NEVER accidentally exit fine-tune!
+          if (!drag.detailSwipeSamples) drag.detailSwipeSamples = [];
+          if (now >= (drag.detailGuardUntil || 0)) {
+            drag.detailSwipeSamples.push({ x: pt.x, t: now });
+            while (drag.detailSwipeSamples.length > 2 && now - drag.detailSwipeSamples[0].t > 165) {
+              drag.detailSwipeSamples.shift();
+            }
+            if (now >= av2.cooldownUntil && isIntentionalOverviewFlick(drag.detailSwipeSamples)) {
               const res = this._av2ResolveTotal(drag.currentTotal, segs);
               av2.mode = 'overview';
               av2.detailIdx = null;
               avs.expandedGroupRange = null;
+              avs.expandedReason = null;
               av2.cooldownUntil = now + MODE_COOLDOWN_MS;
-              drag.fastSince = 0;
+              drag.detailSwipeSamples = [];
               drag.velSamples = [];
               drag.dwellAnchorX = pt.x;
               drag.dwellSince = now;
@@ -2184,13 +2199,13 @@
               this._av2UpdatePreview(res.total, segs, furthestTotal, av2.snappedBranchId);
               return;
             }
-          } else if (vel < 170) {
-            drag.fastSince = 0;
+          } else {
+            drag.detailSwipeSamples = [];
           }
 
           const layout = av2.lastLayout;
           if (!layout) return;
-          let desiredInnerX = drag.detailAnchorInnerX + (pt.x - drag.detailAnchorPtrX) * 0.85;
+          let desiredInnerX = drag.detailAnchorInnerX + (pt.x - drag.detailAnchorPtrX) * 0.9;
           if (desiredInnerX > layout.furthestInnerX + 4) {
             this._av2ShowBlockBubble(blockMsg);
             desiredInnerX = layout.furthestInnerX;
@@ -2215,23 +2230,10 @@
 
           drag.currentTotal = Math.max(0, Math.min(furthestTotal, nextTotal));
           const res = this._av2ResolveTotal(drag.currentTotal, segs);
-          const grp = avs.expandedGroupRange;
-          const stayedInUnfoldedGroup = grp && grp.length === 2 && res.segIdx >= grp[0] && res.segIdx <= grp[1];
-          if (res.segIdx !== av2.detailIdx && !stayedInUnfoldedGroup) {
-            av2.detailIdx = res.segIdx;
-            avs.expandedGroupRange = null;
-            avs.expandedReason = 'segment';
-            const updated = this._av2Render(res.nodeId, res.localTime, true, null, drag.lastThumbScreenX);
-            if (updated) {
-              drag.detailAnchorPtrX = pt.x;
-              drag.detailAnchorInnerX = updated.playheadInnerX;
-              drag.lastThumbScreenX = updated.thumbScreenX;
-            }
-          } else {
-            av2.detailIdx = res.segIdx;
-            const updated = this._av2Render(res.nodeId, res.localTime, false, av2.detailOffsetX);
-            if (updated) drag.lastThumbScreenX = updated.thumbScreenX;
-          }
+          // Keep detail layout rock-solid while scrubbing (never re-zoom mid-drag!); only pan offsetX smoothly near edges
+          av2.detailIdx = res.segIdx;
+          const updated = this._av2Render(res.nodeId, res.localTime, false, av2.detailOffsetX);
+          if (updated) drag.lastThumbScreenX = updated.thumbScreenX;
           this._av2UpdatePreview(res.total, segs, furthestTotal, av2.snappedBranchId);
         }
       });
