@@ -7,6 +7,55 @@
  *   4. Zero-conflict synergy with 500ms Dwell Detail-Expand
  * ========================================================================== */
 
+/* ==========================================================================
+ * IMMERSIVE MODE vs AWAKENED 4pt RED AXIS (NO WHITE AXIS!)
+ * Pure immersion: nothing on screen except video + subtitles.
+ * Awakened (tap / pause / drag bottom / long-press / speed / landscape tree): crisp 4pt red axis!
+ * ========================================================================== */
+.tp-root.avs-enabled .tp-rail-wrap {
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.tp-root.avs-enabled.is-controls-visible .tp-rail-wrap,
+.tp-root.avs-enabled.is-paused .tp-rail-wrap,
+.tp-root.avs-enabled.is-scrubbing .tp-rail-wrap,
+.tp-root.avs-enabled.is-holding-speed .tp-rail-wrap,
+.tp-root.avs-enabled.is-ending .tp-rail-wrap,
+.tp-root.avs-enabled.is-tree-open .tp-rail-wrap {
+  opacity: 1;
+}
+
+/* Always 4pt Red Axis whenever visible (never white!) */
+.tp-root.avs-enabled .av2-seg {
+  height: 4px;
+  border-radius: 2px;
+}
+
+.tp-root.avs-enabled .av2-seg-fill {
+  background: #ff2525;
+}
+
+.tp-root.avs-enabled .av2-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 37, 37, 0.72), 0 0 0 2px rgba(255, 37, 37, 0.35);
+}
+
+.tp-root.avs-enabled .av2-thumb::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: #ff2525;
+  transform: translate(-50%, -50%);
+}
+
 /* Segment inner layer uses absolute-positioned overlay for dots so clustering/expanding never jitters segments */
 .tp-root.avs-enabled .tp-rail-track {
   height: 40px;
@@ -111,7 +160,7 @@
   display: none !important;
 }
 
-/* Branch & Game Dots inside .avs-node-layer */
+/* Branch & Game Dots inside .avs-node-layer (Red-core style matching 细化红轴, uniform single dot!) */
 .avs-dot {
   position: absolute;
   top: 50%;
@@ -119,58 +168,52 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #ffffff;
+  background: #c81e1e;
+  border: 1px solid #ff4242;
   transform: translate(-50%, -50%);
-  box-shadow: 0 0 0 1.2px rgba(10, 10, 14, 0.85);
+  box-shadow: 0 0 0 1.4px rgba(10, 10, 14, 0.92);
   z-index: 4;
   pointer-events: none;
 }
 
 .avs-dot.is-unreached {
-  background: rgba(255, 255, 255, 0.42);
+  background: #52525b;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
 .avs-dot.is-game {
   border-radius: 1.5px;
+  border: none;
   background: #ffd478;
   transform: translate(-50%, -50%) rotate(45deg) scale(0.92);
 }
 
-/* Active Scrubbing / Overview styling (crisp white dots matching Ref Image 2; active/snapped dot turns RED 9pt + halo) */
-.tp-root.is-scrubbing .avs-dot:not(.is-cluster):not(.is-game) {
+.tp-root.is-scrubbing .avs-dot:not(.is-unreached):not(.is-game) {
   width: 6px;
   height: 6px;
-  background: #ffffff;
+  background: #c81e1e;
+  border: 1px solid #ff4242;
   box-shadow: 0 0 0 1.5px rgba(14, 14, 18, 0.92);
 }
 
-.tp-root.is-scrubbing .avs-dot.is-unreached:not(.is-cluster):not(.is-game) {
-  background: rgba(255, 255, 255, 0.62);
-}
-
-/* Expanded member dots inside an active cluster */
-.avs-dot.is-in-expanded {
-  width: 7px !important;
-  height: 7px !important;
-  background: #ffffff !important;
-  box-shadow: 0 0 0 1.6px rgba(14, 14, 18, 0.96), 0 0 6px rgba(255, 255, 255, 0.35) !important;
-  z-index: 7;
-}
-
-/* Outer tucked dots in 5-dot fish-eye focus mode (>5 dots in one cluster) */
-.avs-dot.is-fisheye-edge {
-  width: 5px !important;
-  height: 5px !important;
-  opacity: 0.62 !important;
+.tp-root.is-scrubbing .avs-dot.is-unreached:not(.is-game) {
+  background: #52525b;
+  border-color: rgba(255, 255, 255, 0.48);
 }
 
 /* Unified Branch Dot style: merged cluster dots use the EXACT same clean 6pt single-dot appearance (no grey crescent!) */
 .avs-dot.is-cluster {
   width: 6px;
   height: 6px;
-  background: #ffffff;
-  box-shadow: 0 0 0 1.4px rgba(10, 10, 14, 0.92);
+  background: #c81e1e;
+  border: 1px solid #ff4242;
+  box-shadow: 0 0 0 1.5px rgba(10, 10, 14, 0.92);
   z-index: 6;
+}
+
+.avs-dot.is-cluster.is-unreached {
+  background: #52525b;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
 /* Cluster count micro-pills removed per UI spec (clean pure crescent icon only!) */
@@ -326,27 +369,32 @@
 
 /* Compact grouped console rows on Desktop & Mobile */
 .avs-dock {
-  max-width: 1240px !important;
-  border-radius: 18px !important;
-  padding: 8px 12px !important;
+  max-width: 1248px !important;
+  border-radius: 16px !important;
+  padding: 6px 12px !important;
   flex-direction: column !important;
   align-items: flex-start !important;
-  gap: 6px !important;
+  gap: 5px !important;
 }
 
 .avs-dock-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   width: 100%;
+}
+
+.avs-dock .tm-dock-btn {
+  padding: 4px 8px;
+  font-size: 11px;
 }
 
 .avs-dock-lbl {
   font-size: 11px;
   font-weight: 700;
   color: #f5c400;
-  padding: 0 4px;
+  padding: 0 3px;
   white-space: nowrap;
 }
 
@@ -368,3 +416,85 @@
   background: rgba(239, 68, 68, 0.28);
   border-color: rgba(248, 113, 113, 0.75);
 }
+
+/* ========== STORY TREE INFINITE CANVAS CONTROLS & EDGE GLOW ========== */
+.tp-root.avs-enabled .tp-tree-viewport {
+  position: relative;
+  touch-action: pan-x pan-y;
+}
+
+.tp-root.avs-enabled .tp-tree-viewport.is-2d-pan {
+  cursor: grab;
+  overflow: auto !important;
+}
+
+.tp-root.avs-enabled .tp-tree-viewport.is-2d-pan.is-panning {
+  cursor: grabbing;
+}
+
+.tp-root.avs-enabled .tp-tree-viewport.is-1d-lock {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+.avs-tree-meta-bar {
+  position: absolute;
+  left: 12px;
+  top: 76px;
+  z-index: 16;
+  display: none;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(18, 18, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+
+.tp-root.mode-landscape .avs-tree-meta-bar {
+  top: 60px;
+}
+
+.avs-tree-meta-bar.is-show {
+  display: inline-flex;
+}
+
+.avs-tree-zoom-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.avs-tree-zoom-btn:hover {
+  background: rgba(255, 58, 58, 0.36);
+}
+
+/* Soft boundary light cue when reaching canvas edge (no toast / no modal!) */
+.avs-tree-edge-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.avs-tree-edge-glow.is-left   { opacity: 1; box-shadow: inset 18px 0 22px -12px rgba(255, 255, 255, 0.34); }
+.avs-tree-edge-glow.is-right  { opacity: 1; box-shadow: inset -18px 0 22px -12px rgba(255, 255, 255, 0.34); }
+.avs-tree-edge-glow.is-top    { opacity: 1; box-shadow: inset 0 18px 22px -12px rgba(255, 255, 255, 0.34); }
+.avs-tree-edge-glow.is-bottom { opacity: 1; box-shadow: inset 0 -18px 22px -12px rgba(255, 255, 255, 0.34); }
+

@@ -464,10 +464,13 @@
       this._avs.templateMode = options.templateMode || 'tiered'; // 'tiered' (1:2:3.5) | 'linear' (1:60)
       this._avs.clusteringEnabled = options.clusteringEnabled !== false;
       this._avs.tierColors = Boolean(options.tierColors);
-      this._avs.showChapSeps = options.showChapSeps ?? (this._avs.preset === 'crossChapGuard');
+      this._avs.showChapSeps = false;
+      this._avs.treeBranchOverride = options.treeBranchOverride || null;
+      this._avs.treeZoom = 1;
       this.el.root.classList.add('avs-enabled');
       this._syncAvsRootClasses();
       this._mountAvsPreviewMeta();
+      this._mountAvsTreeCanvasTools();
       this._av2Render(null, null, false);
     }
 
@@ -490,7 +493,12 @@
           lastMergedGroupCount: 0,
           lastFisheyeActive: false,
           expandedGroupRange: null, // [startSegIdx, endSegIdx] when dwelling on a merged container OR cluster dot!
-          expandedReason: null      // 'cluster' | 'merged' | 'segment'
+          expandedReason: null,     // 'cluster' | 'merged' | 'segment'
+          treeBranchOverride: null, // null | 4 | 5 | 6 | 8 | 10 | 12
+          treeZoom: 1,
+          treeMetaEl: null,
+          treeEdgeEl: null,
+          treeLastDim: { w: 402, h: 552, maxCols: 2 }
         };
       }
       return this._avs;
@@ -593,6 +601,552 @@
       this._syncAvsRootClasses();
       this._av2Render(null, null, false);
       this.showToast(avs.tierColors ? '档位色标已开：青=S档(≤45s) · 黄=M档 · 红=L档(>180s)' : '已恢复正式视觉红白配色');
+    }
+
+    setImmersiveMode(immersive) {
+      if (immersive) {
+        this._clearTransientOverlays();
+        this.state.paused = false;
+        this.state.controlsVisible = false;
+        this.state.scrubbing = false;
+        if (this._timers?.controls) clearTimeout(this._timers.controls);
+        this._syncClasses();
+        this._av2Render(null, null, false);
+      } else {
+        this.state.controlsVisible = true;
+        this._syncClasses();
+        this._av2Render(null, null, false);
+        if (this._timers?.controls) clearTimeout(this._timers.controls);
+        // Keep red axis awake for inspection until user taps video or switches to immersive
+      }
+    }
+
+    setTreeBranchCount(count, openDrawer = true) {
+      const avs = this._ensureAvs();
+      avs.treeBranchOverride = count ? Number(count) : null;
+      avs.treeZoom = 1;
+      if (openDrawer) {
+        this.openTreeDrawer();
+      } else if (this.state.treeOpen) {
+        this._renderTreeDrawer();
+        requestAnimationFrame(() => this._scrollTreeToCurrent(true));
+      }
+    }
+
+    /* ========== TAILORED INFINITE-CANVAS STORY TREE TOOLS (2D PAN + ZOOM + EDGE GLOW) ========== */
+    _mountAvsTreeCanvasTools() {
+      const avs = this._ensureAvs();
+      if (!this.el?.treeDrawer || !this.el?.treeViewport) return;
+
+      if (!avs.treeMetaEl) {
+        const meta = document.createElement('div');
+        meta.className = 'avs-tree-meta-bar';
+        meta.innerHTML = `
+          <span data-tree-dim>画布 402×552pt</span>
+          <button type="button" class="avs-tree-zoom-btn" data-tz="-" title="缩小">−</button>
+          <span data-tz-val>100%</span>
+          <button type="button" class="avs-tree-zoom-btn" data-tz="+" title="放大">+</button>
+        `;
+        meta.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-tz]');
+          if (!btn) return;
+          e.stopPropagation();
+          const dir = btn.dataset.tz === '+' ? 0.15 : -0.15;
+          this._setAvsTreeZoom(avs.treeZoom + dir);
+        });
+        this.el.treeDrawer.appendChild(meta);
+        avs.treeMetaEl = meta;
+      }
+
+      if (!avs.treeEdgeEl) {
+        const glow = document.createElement('div');
+        glow.className = 'avs-tree-edge-glow';
+        this.el.treeDrawer.appendChild(glow);
+        avs.treeEdgeEl = glow;
+      }
+
+      // Bind 2D drag-to-pan + double-tap zoom reset + edge boundary light cue once
+      if (!this._avsTreeBound) {
+        this._avsTreeBound = true;
+        const vp = this.el.treeViewport;
+        let pan = null;
+        let glowTimer = null;
+        let lastTapAt = 0;
+
+        const flashEdge = (side) => {
+          if (!avs.treeEdgeEl) return;
+          avs.treeEdgeEl.className = `avs-tree-edge-glow is-${side}`;
+          clearTimeout(glowTimer);
+          glowTimer = setTimeout(() => {
+            if (avs.treeEdgeEl) avs.treeEdgeEl.className = 'avs-tree-edge-glow';
+          }, 260);
+        };
+
+        vp.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          const now = Date.now();
+          if (now - lastTapAt < 280 && !e.target.closest('[data-tree-node]')) {
+            lastTapAt = 0;
+            this._setAvsTreeZoom(1);
+            this._scrollTreeToCurrent(true);
+            return;
+          }
+          lastTapAt = now;
+          const sc = this._getVisualScale ? this._getVisualScale() : { x: 1, y: 1 };
+          pan = {
+            id: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            scrollL: vp.scrollLeft,
+            scrollT: vp.scrollTop,
+            sx: Math.max(0.2, sc.x),
+            sy: Math.max(0.2, sc.y),
+            moved: false
+          };
+        });
+
+        vp.addEventListener('pointermove', (e) => {
+          if (!pan || e.pointerId !== pan.id) return;
+          const dx = (e.clientX - pan.startX) / pan.sx;
+          const dy = (e.clientY - pan.startY) / pan.sy;
+          if (!pan.moved && Math.hypot(dx, dy) > 5) {
+            pan.moved = true;
+            vp.classList.add('is-panning');
+            try { vp.setPointerCapture(e.pointerId); } catch (_) {}
+          }
+          if (!pan.moved) return;
+
+          const allowX = vp.classList.contains('is-2d-pan');
+          const maxL = Math.max(0, vp.scrollWidth - vp.clientWidth);
+          const maxT = Math.max(0, vp.scrollHeight - vp.clientHeight);
+          const nextL = pan.scrollL - dx;
+          const nextT = pan.scrollT - dy;
+
+          if (allowX) {
+            vp.scrollLeft = Math.max(0, Math.min(maxL, nextL));
+            if (nextL < -10) flashEdge('left');
+            else if (nextL > maxL + 10) flashEdge('right');
+          }
+          vp.scrollTop = Math.max(0, Math.min(maxT, nextT));
+          if (nextT < -10) flashEdge('top');
+          else if (nextT > maxT + 10) flashEdge('bottom');
+        });
+
+        const endPan = (e) => {
+          if (!pan || e.pointerId !== pan.id) return;
+          const wasMoved = pan.moved;
+          pan = null;
+          vp.classList.remove('is-panning');
+          try { vp.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (wasMoved) {
+            // Suppress accidental node click right after panning
+            vp.dataset.justPannedAt = String(Date.now());
+          }
+        };
+        vp.addEventListener('pointerup', endPan);
+        vp.addEventListener('pointercancel', endPan);
+
+        // Ctrl+Wheel / Trackpad pinch zoom (0.5x ~ 1.25x)
+        vp.addEventListener('wheel', (e) => {
+          if (!e.ctrlKey) return;
+          e.preventDefault();
+          const delta = e.deltaY > 0 ? -0.08 : 0.08;
+          this._setAvsTreeZoom(avs.treeZoom + delta);
+        }, { passive: false });
+      }
+    }
+
+    _setAvsTreeZoom(nextZoom) {
+      const avs = this._ensureAvs();
+      const dim = avs.treeLastDim || { w: 402, h: 552, maxCols: 2 };
+      const vpW = this.el?.treeViewport?.clientWidth || 402;
+      const minZoom = Math.min(0.5, Math.max(0.35, vpW / Math.max(vpW, dim.w)));
+      avs.treeZoom = Math.max(minZoom, Math.min(1.25, Number(nextZoom.toFixed(2))));
+      this._applyAvsTreeZoomDom();
+    }
+
+    _applyAvsTreeZoomDom() {
+      const avs = this._ensureAvs();
+      const dim = avs.treeLastDim || { w: 402, h: 552, maxCols: 2 };
+      const z = avs.treeZoom || 1;
+      if (this.el?.treeCanvas) {
+        this.el.treeCanvas.style.transformOrigin = '0 0';
+        this.el.treeCanvas.style.transform = z === 1 ? '' : `scale(${z})`;
+        this.el.treeCanvas.style.width = `${dim.w}px`;
+        this.el.treeCanvas.style.height = `${dim.h}px`;
+        // Ensure scroll container reflects zoomed outer footprint cleanly
+        this.el.treeCanvas.style.marginRight = `${Math.round(dim.w * (z - 1))}px`;
+        this.el.treeCanvas.style.marginBottom = `${Math.round(dim.h * (z - 1))}px`;
+      }
+      if (avs.treeMetaEl) {
+        const dEl = avs.treeMetaEl.querySelector('[data-tree-dim]');
+        const zEl = avs.treeMetaEl.querySelector('[data-tz-val]');
+        const panTxt = dim.is2D ? '双轴拖' : '锁横滑';
+        if (dEl) dEl.textContent = `${dim.maxCols}分支 · ${dim.w}×${dim.h}pt · ${panTxt}`;
+        if (zEl) zEl.textContent = `${Math.round(z * 100)}%`;
+        avs.treeMetaEl.classList.toggle('is-show', Boolean(this.state.treeOpen && (avs.treeBranchOverride || dim.is2D)));
+      }
+    }
+
+    /* Build clean non-crossing N-branch showcase graph (e.g. 1->4->8 for N=8!) */
+    _buildWideTreeShowcase(N, isPortrait) {
+      const baseThumbs = [
+        window.TM_ASSETS.cgLampPortrait,
+        window.TM_ASSETS.cgShadowPortrait,
+        window.TM_ASSETS.coverMetro,
+        window.TM_ASSETS.coverQuarry
+      ];
+      const midCount = N <= 2 ? 1 : (N <= 4 ? 2 : (N <= 6 ? 3 : 4));
+      const nodes = [];
+      const edges = [];
+
+      const rootId = 'wt_root';
+      nodes.push({ id: rootId, tier: 0, idx: 0, title: '关键分岔点', thumb: baseThumbs[0], state: 'explored', parentId: null });
+
+      // Distribute N leaves evenly across midCount parent branches (e.g. 8 -> [2,2,2,2], 6 -> [2,2,2], 5 -> [2,2,1])
+      const perMid = new Array(midCount).fill(Math.floor(N / midCount));
+      for (let i = 0; i < N % midCount; i++) perMid[i]++;
+
+      const activeMid = Math.min(midCount - 1, Math.floor(midCount / 2) - (midCount >= 4 ? 1 : 0));
+      let activeLeafId = null;
+      let leafCursor = 0;
+
+      for (let m = 0; m < midCount; m++) {
+        const midId = `wt_m_${m}`;
+        const isMidActive = m === activeMid;
+        const isMidLocked = midCount >= 4 && m === midCount - 1;
+        nodes.push({
+          id: midId,
+          tier: 1,
+          idx: m,
+          title: `选项 ${m + 1}`,
+          thumb: baseThumbs[(m + 1) % baseThumbs.length],
+          state: isMidActive ? 'active' : (isMidLocked ? 'locked' : 'explored'),
+          parentId: rootId,
+          childSpan: [leafCursor, leafCursor + perMid[m] - 1]
+        });
+        edges.push({ from: rootId, to: midId, style: isMidActive ? 'active' : (isMidLocked ? 'locked' : 'explored') });
+
+        for (let k = 0; k < perMid[m]; k++) {
+          const li = leafCursor++;
+          const leafId = `wt_l_${li}`;
+          const isLeafActive = isMidActive && k === Math.min(perMid[m] - 1, 1);
+          const isLeafLocked = isMidLocked || (!isLeafActive && k % 2 === 1);
+          if (isLeafActive) activeLeafId = leafId;
+          const letter = String.fromCharCode(65 + k);
+          nodes.push({
+            id: leafId,
+            tier: 2,
+            idx: li,
+            title: isLeafActive ? `当前 ${m + 1}-${letter}` : `支线 ${m + 1}-${letter}`,
+            thumb: baseThumbs[(li + 2) % baseThumbs.length],
+            state: isLeafActive ? 'playing' : (isLeafLocked ? 'locked' : 'explored'),
+            parentId: midId
+          });
+          edges.push({ from: midId, to: leafId, style: isLeafActive ? 'active' : (isLeafLocked ? 'locked' : 'explored') });
+        }
+      }
+
+      // Add a converged next-row main node below the active branch + Ch2 preview so vertical scroll feels real too
+      const nextId = 'wt_next';
+      nodes.push({
+        id: nextId,
+        tier: 3,
+        idx: 0,
+        title: '汇入主线',
+        thumb: baseThumbs[2],
+        state: 'explored',
+        parentId: activeLeafId,
+        anchorLeafIdx: nodes.find(n => n.id === activeLeafId)?.idx ?? 0
+      });
+      edges.push({ from: activeLeafId, to: nextId, style: 'active' });
+
+      return { nodes, edges, activeLeafId, N, midCount };
+    }
+
+    _renderPortraitTree() {
+      const avs = this._ensureAvs();
+      this._mountAvsTreeCanvasTools();
+      const N = avs.treeBranchOverride;
+
+      // Default episode tree if no branch-width override selected
+      if (!N) {
+        super._renderPortraitTree();
+        const vp = this.el.treeViewport;
+        const vpW = Math.max(320, vp.clientWidth || 402);
+        const vpH = Math.max(420, vp.clientHeight || 552);
+        vp.classList.add('is-1d-lock');
+        vp.classList.remove('is-2d-pan');
+        avs.treeLastDim = {
+          w: parseInt(this.el.treeCanvas.style.width, 10) || vpW,
+          h: Math.max(vpH, parseInt(this.el.treeCanvas.style.height, 10) || vpH),
+          maxCols: 2,
+          is2D: false
+        };
+        this._applyAvsTreeZoomDom();
+        return;
+      }
+
+      // Tailored Infinite-Canvas Portrait Layout matching exact Figma Spec:
+      // W(N) = N <= 4 ? vpW : max(vpW, N*76 + (N-1)*16 + 48) = 92*N + 32!
+      const vp = this.el.treeViewport;
+      const vpW = Math.max(360, vp.clientWidth || 402);
+      const vpH = Math.max(460, vp.clientHeight || 552);
+      const cardW = 76;
+      const cardH = 72;
+      const gapX = N >= 4 ? 16 : 22;
+      const padX = N === 4 ? Math.max(18, Math.floor((vpW - (4 * cardW + 3 * gapX)) / 2)) : 24;
+      const gapY = 46;
+      const W = N <= 4 ? vpW : Math.max(vpW, N * cardW + (N - 1) * gapX + padX * 2);
+      const is2D = W > vpW + 2;
+
+      vp.classList.toggle('is-2d-pan', is2D);
+      vp.classList.toggle('is-1d-lock', !is2D);
+
+      const graph = this._buildWideTreeShowcase(N, true);
+      const positions = {};
+      const rowY = [108, 108 + cardH + gapY, 108 + (cardH + gapY) * 2, 108 + (cardH + gapY) * 3];
+
+      // Position Tier 2 (N leaves) first so Tier 1 parents center cleanly above their exact children span!
+      const leavesTotalW = N * cardW + (N - 1) * gapX;
+      const leafStartX = Math.round((W - leavesTotalW) / 2);
+      const leafXs = [];
+      graph.nodes.filter(n => n.tier === 2).forEach((n, i) => {
+        const x = leafStartX + i * (cardW + gapX);
+        leafXs[i] = x;
+        positions[n.id] = { x, y: rowY[2], w: cardW, h: cardH, node: n };
+      });
+
+      // Position Tier 1 (midCount parents) centered directly above their [c0..c1] leaves
+      graph.nodes.filter(n => n.tier === 1).forEach((n) => {
+        const [c0, c1] = n.childSpan;
+        const midCenter = ((leafXs[c0] + cardW / 2) + (leafXs[c1] + cardW / 2)) / 2;
+        positions[n.id] = { x: Math.round(midCenter - cardW / 2), y: rowY[1], w: cardW, h: cardH, node: n };
+      });
+
+      // Position Tier 0 (root) dead-center of W
+      const rootNode = graph.nodes.find(n => n.tier === 0);
+      positions[rootNode.id] = { x: Math.round((W - cardW) / 2), y: rowY[0], w: cardW, h: cardH, node: rootNode };
+
+      // Position Tier 3 (converged next node) directly below active leaf
+      const nextNode = graph.nodes.find(n => n.tier === 3);
+      positions[nextNode.id] = { x: leafXs[nextNode.anchorLeafIdx], y: rowY[3], w: cardW, h: cardH, node: nextNode };
+
+      const totalH = Math.max(vpH, rowY[3] + cardH + 72);
+      this._chapterOffsets = { sch1: 24 };
+      this._nodePositions = positions;
+      this._avsActiveTreeNodeId = graph.activeLeafId;
+
+      const prio = { locked: 1, explored: 2, active: 3 };
+      const svgPaths = [...graph.edges].sort((a, b) => prio[a.style] - prio[b.style]).map((e) => {
+        const fp = positions[e.from];
+        const tp = positions[e.to];
+        if (!fp || !tp) return '';
+        const x1 = fp.x + fp.w / 2;
+        const y1 = fp.y + fp.h;
+        const x2 = tp.x + tp.w / 2;
+        const y2 = tp.y;
+        const midY = (y1 + y2) / 2;
+        const stroke = e.style === 'active' ? '#ff2525' : (e.style === 'explored' ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)');
+        const dash = e.style === 'locked' ? 'stroke-dasharray="4 4"' : '';
+        const d = Math.abs(x1 - x2) < 2
+          ? `M ${x1} ${y1} L ${x2} ${y2}`
+          : `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+        return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} stroke-linecap="round" />`;
+      }).join('');
+
+      const A = window.TM_ASSETS;
+      const nodesHtml = Object.values(positions).map(({ x, y, node }) => {
+        if (node.state === 'locked') {
+          return `
+            <div class="tp-tree-node is-locked" data-tree-node="${node.id}" style="left:${x}px;top:${y}px">
+              <img class="tp-tn-lock-icon" src="${A.lockNodeIcon}" alt="" />
+              <div class="tp-tn-lock-text">待解锁</div>
+            </div>
+          `;
+        }
+        const isPlay = node.state === 'playing';
+        const headHtml = isPlay ? `<span>播放中</span><img src="${A.equalizerIcon}" alt="" />` : `<span>已看</span>`;
+        return `
+          <div class="tp-tree-node ${isPlay ? 'is-playing' : ''}" data-tree-node="${node.id}" style="left:${x}px;top:${y}px">
+            <img class="tp-tn-img" src="${node.thumb}" alt="" />
+            <div class="tp-tn-head">${headHtml}</div>
+            <div class="tp-tn-foot">${node.title}</div>
+          </div>
+        `;
+      }).join('');
+
+      const bannerHtml = `
+        <div class="tp-tree-chap-banner" style="left:${Math.round(W / 2)}px;top:38px;transform:translateX(-50%)">
+          <div class="tp-tree-chap-num">第 1 章 · ${N} 分支画布验证</div>
+          <div class="tp-tree-chap-name">神秘邀请（${W}×${totalH}pt）</div>
+        </div>
+      `;
+
+      this.el.treeCanvas.innerHTML = `
+        <svg class="tp-tree-svg" width="${W}" height="${totalH}">${svgPaths}</svg>
+        ${bannerHtml}
+        ${nodesHtml}
+      `;
+      this.el.treeMoreBottom.classList.remove('is-show');
+      this.el.treeMoreTop.classList.remove('is-show');
+
+      this.el.treeCanvas.querySelectorAll('[data-tree-node]').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (Date.now() - Number(vp.dataset.justPannedAt || 0) < 180) return;
+          if (card.classList.contains('is-locked')) {
+            card.classList.remove('is-shaking');
+            void card.offsetWidth;
+            card.classList.add('is-shaking');
+            this.showToast('待解锁支线，需先探索前置分支');
+            return;
+          }
+          const nid = card.dataset.treeNode;
+          const n = positions[nid]?.node;
+          if (n) this.showToast(`已定位至「${n.title}」`);
+        });
+      });
+
+      avs.treeLastDim = { w: W, h: totalH, maxCols: N, is2D };
+      this._applyAvsTreeZoomDom();
+    }
+
+    _renderLandscapeTree() {
+      const avs = this._ensureAvs();
+      this._mountAvsTreeCanvasTools();
+      const N = avs.treeBranchOverride;
+
+      if (!N) {
+        super._renderLandscapeTree();
+        const vp = this.el.treeViewport;
+        vp.classList.add('is-2d-pan');
+        vp.classList.remove('is-1d-lock');
+        avs.treeLastDim = {
+          w: parseInt(this.el.treeCanvas.style.width, 10) || 920,
+          h: parseInt(this.el.treeCanvas.style.height, 10) || 236,
+          maxCols: 2,
+          is2D: true
+        };
+        this._applyAvsTreeZoomDom();
+        return;
+      }
+
+      // Tailored Landscape Infinite Canvas: H_land(N) = max(vpH, N*66 + (N-1)*14 + 48) = 80*N + 34!
+      const vp = this.el.treeViewport;
+      const vpW = Math.max(600, vp.clientWidth || 874);
+      const vpH = Math.max(176, vp.clientHeight || 236);
+      const cardW = 116;
+      const cardH = 66;
+      const colGap = 52;
+      const rowGap = 14;
+      const padY = 24;
+      const H = Math.max(vpH, N * cardH + (N - 1) * rowGap + padY * 2);
+      const colX = [136, 136 + cardW + colGap, 136 + (cardW + colGap) * 2, 136 + (cardW + colGap) * 3];
+      const W = Math.max(vpW, colX[3] + cardW + 80);
+
+      vp.classList.add('is-2d-pan');
+      vp.classList.remove('is-1d-lock');
+
+      const graph = this._buildWideTreeShowcase(N, false);
+      const positions = {};
+      const leavesTotalH = N * cardH + (N - 1) * rowGap;
+      const leafStartY = Math.round((H - leavesTotalH) / 2);
+      const leafYs = [];
+
+      graph.nodes.filter(n => n.tier === 2).forEach((n, i) => {
+        const y = leafStartY + i * (cardH + rowGap);
+        leafYs[i] = y;
+        positions[n.id] = { x: colX[2], y, w: cardW, h: cardH, node: n };
+      });
+      graph.nodes.filter(n => n.tier === 1).forEach((n) => {
+        const [c0, c1] = n.childSpan;
+        const midCenter = ((leafYs[c0] + cardH / 2) + (leafYs[c1] + cardH / 2)) / 2;
+        positions[n.id] = { x: colX[1], y: Math.round(midCenter - cardH / 2), w: cardW, h: cardH, node: n };
+      });
+      const rootNode = graph.nodes.find(n => n.tier === 0);
+      positions[rootNode.id] = { x: colX[0], y: Math.round((H - cardH) / 2), w: cardW, h: cardH, node: rootNode };
+      const nextNode = graph.nodes.find(n => n.tier === 3);
+      positions[nextNode.id] = { x: colX[3], y: leafYs[nextNode.anchorLeafIdx], w: cardW, h: cardH, node: nextNode };
+
+      this._chapterOffsets = { sch1: 24 };
+      this._nodePositions = positions;
+      this._avsActiveTreeNodeId = graph.activeLeafId;
+
+      const prio = { locked: 1, explored: 2, active: 3 };
+      const svgPaths = [...graph.edges].sort((a, b) => prio[a.style] - prio[b.style]).map((e) => {
+        const fp = positions[e.from];
+        const tp = positions[e.to];
+        if (!fp || !tp) return '';
+        const x1 = fp.x + fp.w;
+        const y1 = fp.y + fp.h / 2;
+        const x2 = tp.x;
+        const y2 = tp.y + tp.h / 2;
+        const midX = (x1 + x2) / 2;
+        const stroke = e.style === 'active' ? '#ff2525' : (e.style === 'explored' ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.3)');
+        const dash = e.style === 'locked' ? 'stroke-dasharray="4 4"' : '';
+        const d = Math.abs(y1 - y2) < 2
+          ? `M ${x1} ${y1} L ${x2} ${y2}`
+          : `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
+        return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2" ${dash} stroke-linecap="round" />`;
+      }).join('');
+
+      const A = window.TM_ASSETS;
+      const nodesHtml = Object.values(positions).map(({ x, y, node }) => {
+        if (node.state === 'locked') {
+          return `
+            <div class="tp-tree-node is-locked" data-tree-node="${node.id}" style="left:${x}px;top:${y}px">
+              <img class="tp-tn-lock-icon" src="${A.lockNodeIcon}" alt="" />
+              <div class="tp-tn-lock-text">待解锁</div>
+            </div>
+          `;
+        }
+        const isPlay = node.state === 'playing';
+        const headHtml = isPlay ? `<span>播放中</span><img src="${A.equalizerIcon}" alt="" />` : `<span>已看</span>`;
+        return `
+          <div class="tp-tree-node ${isPlay ? 'is-playing' : ''}" data-tree-node="${node.id}" style="left:${x}px;top:${y}px">
+            <img class="tp-tn-img" src="${node.thumb}" alt="" />
+            <div class="tp-tn-head">${headHtml}</div>
+            <div class="tp-tn-foot">${node.title}</div>
+          </div>
+        `;
+      }).join('');
+
+      const bannerHtml = `
+        <div class="tp-tree-chap-banner" style="left:68px;top:${Math.round((H - 44) / 2)}px;transform:translateX(-50%)">
+          <div class="tp-tree-chap-num">第 1 章</div>
+          <div class="tp-tree-chap-name">${N}分支(${H}pt)</div>
+        </div>
+      `;
+
+      this.el.treeCanvas.innerHTML = `
+        <svg class="tp-tree-svg" width="${W}" height="${H}">${svgPaths}</svg>
+        ${bannerHtml}
+        ${nodesHtml}
+      `;
+      avs.treeLastDim = { w: W, h: H, maxCols: N, is2D: true };
+      this._applyAvsTreeZoomDom();
+    }
+
+    _scrollTreeToCurrent(smooth = true) {
+      const avs = this._ensureAvs();
+      if (avs.treeBranchOverride && this._avsActiveTreeNodeId && this._nodePositions?.[this._avsActiveTreeNodeId]) {
+        avs.treeZoom = 1;
+        this._applyAvsTreeZoomDom();
+        const pos = this._nodePositions[this._avsActiveTreeNodeId];
+        const vp = this.el.treeViewport;
+        const targetLeft = Math.max(0, Math.round(pos.x + pos.w / 2 - vp.clientWidth / 2));
+        // In portrait, keep top chapter banner + Tier 0 visible cleanly if active node already fits in viewport
+        const rawTop = Math.max(0, Math.round(pos.y + pos.h / 2 - vp.clientHeight / 2));
+        const targetTop = (this.state.mode === 'portrait' && (pos.y + pos.h + 24) <= vp.clientHeight) ? 0 : rawTop;
+        vp.scrollTo({
+          left: targetLeft,
+          top: targetTop,
+          behavior: smooth ? 'smooth' : 'auto'
+        });
+        return;
+      }
+      super._scrollTreeToCurrent(smooth);
     }
 
     setMode(mode, opts = {}) {

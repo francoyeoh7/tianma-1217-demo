@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/base.css?v=8" />
   <link rel="stylesheet" href="css/player.css?v=8" />
   <link rel="stylesheet" href="css/axis-v2.css?v=10" />
-  <link rel="stylesheet" href="css/axis-spec.css?v=7" />
+  <link rel="stylesheet" href="css/axis-spec.css?v=9" />
 </head>
 <body>
   <div class="tm-workspace">
@@ -20,32 +20,42 @@
       <div class="avs-dock-row">
         <a class="tm-dock-brand" href="player-axis-spec.html">
           <span class="tm-dock-mark" style="background:linear-gradient(135deg,#f5c400,#ff3a3a);color:#111">V2.2</span>
-          <span>聚簇 &amp; 三档模板</span>
+          <span>天马规范</span>
         </a>
         <button type="button" class="tm-dock-btn is-active" id="btnPortrait">竖屏</button>
         <button type="button" class="tm-dock-btn" id="btnLandscape">横屏</button>
         <span class="tm-dock-sep"></span>
-        <span class="avs-dock-lbl">实时对比</span>
-        <button type="button" class="tm-dock-btn is-gold is-active" id="btnTplTiered">三档(1:2:3.5)</button>
-        <button type="button" class="tm-dock-btn is-warn" id="btnTplLinear">改造前:纯线性(1:60)</button>
+        <button type="button" class="tm-dock-btn is-gold is-active" id="btnTplTiered">三档模板</button>
+        <button type="button" class="tm-dock-btn is-warn" id="btnTplLinear">旧:纯线性</button>
         <button type="button" class="tm-dock-btn is-blue is-active" id="btnClusterToggle">聚簇:开</button>
         <button type="button" class="tm-dock-btn is-blue" id="btnTierColors">色标:关</button>
+        <span class="tm-dock-sep"></span>
+        <button type="button" class="tm-dock-btn" id="btnImmersive">沉浸态(无轴)</button>
+        <button type="button" class="tm-dock-btn is-active" id="btnWakeRed">唤起红轴</button>
         <span class="tm-dock-sep"></span>
         <button type="button" class="tm-dock-btn" id="btnTrial">试看橘块</button>
         <button type="button" class="tm-dock-btn" id="btnDegraded">降级线性</button>
         <button type="button" class="tm-dock-btn" id="btnTree">剧情树</button>
-        <button type="button" class="tm-dock-btn is-active" id="btnToggleHud">状态标:开</button>
+        <button type="button" class="tm-dock-btn" id="btnToggleHud">状态标:关</button>
         <button type="button" class="tm-dock-btn" id="btnFullscreen">全屏</button>
       </div>
       <div class="avs-dock-row">
-        <span class="avs-dock-lbl">规范场景一键切换</span>
-        <button type="button" class="tm-dock-btn is-active" data-spec-preset="mixed10s10m">① 10s vs 10min 悬殊混合</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="denseCluster">② 高频短段密集聚簇</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="crossChapGuard">③ 跨章边界禁合并</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="fisheyeDense">④ 单簇超5点密集分支</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="extreme30">⑤ 超多段合并容器</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="underScreen">⑥ 未超单屏·从头生长</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="sparseLong">⑦ 稀疏长段·独立单点</button>
+        <span class="avs-dock-lbl">剧情树分支</span>
+        <button type="button" class="tm-dock-btn is-blue" data-tree-branches="4">4分(402)</button>
+        <button type="button" class="tm-dock-btn is-blue" data-tree-branches="5">5分(492)</button>
+        <button type="button" class="tm-dock-btn is-blue" data-tree-branches="6">6分(584)</button>
+        <button type="button" class="tm-dock-btn is-blue" data-tree-branches="8">8分(768)</button>
+        <button type="button" class="tm-dock-btn is-blue" data-tree-branches="10">10分(952)</button>
+        <button type="button" class="tm-dock-btn is-blue" data-tree-branches="12">12分(1136)</button>
+        <span class="tm-dock-sep"></span>
+        <span class="avs-dock-lbl">进度条场景</span>
+        <button type="button" class="tm-dock-btn is-active" data-spec-preset="mixed10s10m">① 10s/10m</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="denseCluster">② 密集聚簇</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="crossChapGuard">③ 跨章禁合</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="fisheyeDense">④ 6点密集</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="extreme30">⑤ 超多段</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="underScreen">⑥ 生长态</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="sparseLong">⑦ 稀疏点</button>
       </div>
     </div>
 
@@ -72,10 +82,10 @@
     </div>
 
     <div class="tm-hint-bar">
-      <b>手势分工（清晰常规）：</b>
-      <b>直接拖动</b>底条 → <b>局部 1:1 精调</b>（轻松往前拉 10 秒，绝不乱跳全览）·
-      <b>按住不动长按 0.26s</b> → <b>唤起全览模式</b>（全程零抖动 · 圆点统一单点样式无月牙）·
-      全览内<b>停顿 0.45s</b> → <b>原地零跳变局部放大</b>（快甩退回全览）
+      <b>纯净两态 + 剧情树量身无限画布：</b>
+      已去掉白轴（只有<b>画面零遮挡的沉浸态</b> &amp; <b>唤醒后的 4pt 红轴态</b>）·
+      <b>直接拖动</b> = 局部 1:1 精调 · <b>长按 0.26s</b> = 唤起全览 ·
+      上方<b>「剧情树分支画布」</b>一键切换 <b>4~12 分支</b>（4 分支锁 402pt 单屏，5~12 分支按公式解锁双轴自由拖 + 缩放）
     </div>
   </div>
 
@@ -83,7 +93,7 @@
   <script src="js/data.js?v=8"></script>
   <script src="js/player.js?v=8"></script>
   <script src="js/axis-v2.js?v=8"></script>
-  <script src="js/axis-spec.js?v=8"></script>
+  <script src="js/axis-spec.js?v=10"></script>
   <script>
     (function () {
       const phone = document.getElementById('tmPhone');
@@ -220,7 +230,7 @@
         episode: initEp,
         trialMode: false,
         showGuideOnStart: false,
-        showHud: true,
+        showHud: false,
         preset: initPreset,
         templateMode: 'tiered',
         clusteringEnabled: true,
@@ -312,9 +322,34 @@
         player.setDegraded(next);
       });
 
-      byId('btnTree').addEventListener('click', () => player.openTreeDrawer());
+      byId('btnTree').addEventListener('click', () => {
+        treeBranchBtns.forEach(b => b.classList.remove('is-active'));
+        player.setTreeBranchCount(null, true);
+      });
 
-      let hudOn = true;
+      // Pure Immersion vs Awakened 4pt Red Axis toggle buttons
+      byId('btnImmersive').addEventListener('click', () => {
+        byId('btnImmersive').classList.add('is-active');
+        byId('btnWakeRed').classList.remove('is-active');
+        player.setImmersiveMode(true);
+      });
+      byId('btnWakeRed').addEventListener('click', () => {
+        byId('btnWakeRed').classList.add('is-active');
+        byId('btnImmersive').classList.remove('is-active');
+        player.setImmersiveMode(false);
+      });
+
+      // Story Tree Branch Count Console Controls (4 / 5 / 6 / 8 / 10 / 12 branches!)
+      const treeBranchBtns = Array.from(document.querySelectorAll('[data-tree-branches]'));
+      treeBranchBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const n = Number(btn.dataset.treeBranches);
+          treeBranchBtns.forEach(b => b.classList.toggle('is-active', b === btn));
+          player.setTreeBranchCount(n, true);
+        });
+      });
+
+      let hudOn = false;
       byId('btnToggleHud').addEventListener('click', () => {
         hudOn = !hudOn;
         byId('btnToggleHud').classList.toggle('is-active', hudOn);
