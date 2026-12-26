@@ -792,27 +792,49 @@
       window.addEventListener('resize', this._onWindowResize);
     }
 
-    /* ========== VISUAL COORDINATE HELPERS (SUPPORTS NORMAL + 90° ROTATED MOBILE LANDSCAPE) ========== */
+    /* ========== VISUAL COORDINATE HELPERS (SUPPORTS NORMAL + DESKTOP SCALE + 90° ROTATED MOBILE LANDSCAPE) ========== */
     _isRotated90() {
       const phone = this.el.root.closest('.tm-phone');
       return Boolean(phone && phone.classList.contains('is-mobile-rotated'));
     }
 
-    _eventToLocal(e) {
-      const rect = this.el.root.getBoundingClientRect();
+    _getVisualScale() {
+      const root = this.el?.root;
+      if (!root) return { x: 1, y: 1 };
+      const rect = root.getBoundingClientRect();
+      const ow = Math.max(1, root.offsetWidth || root.clientWidth || 1);
+      const oh = Math.max(1, root.offsetHeight || root.clientHeight || 1);
       if (this._isRotated90()) {
         return {
-          x: e.clientY - rect.top,
-          y: rect.right - e.clientX,
-          w: Math.max(1, rect.height),
-          h: Math.max(1, rect.width)
+          x: rect.height > 0 ? rect.height / ow : 1,
+          y: rect.width > 0 ? rect.width / oh : 1
         };
       }
       return {
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-        w: Math.max(1, rect.width),
-        h: Math.max(1, rect.height)
+        x: rect.width > 0 ? rect.width / ow : 1,
+        y: rect.height > 0 ? rect.height / oh : 1
+      };
+    }
+
+    _eventToLocal(e) {
+      const root = this.el.root;
+      const rect = root.getBoundingClientRect();
+      const sc = this._getVisualScale();
+      const ow = Math.max(1, root.offsetWidth || root.clientWidth || rect.width || 1);
+      const oh = Math.max(1, root.offsetHeight || root.clientHeight || rect.height || 1);
+      if (this._isRotated90()) {
+        return {
+          x: (e.clientY - rect.top) / Math.max(0.15, sc.x),
+          y: (rect.right - e.clientX) / Math.max(0.15, sc.y),
+          w: ow,
+          h: oh
+        };
+      }
+      return {
+        x: (e.clientX - rect.left) / Math.max(0.15, sc.x),
+        y: (e.clientY - rect.top) / Math.max(0.15, sc.y),
+        w: ow,
+        h: oh
       };
     }
 
@@ -1409,10 +1431,11 @@
       const rootRect = this.el.root.getBoundingClientRect();
       const tRect = thumb.getBoundingClientRect();
       if (!tRect.width && !tRect.height) return null;
+      const sc = this._getVisualScale();
       if (this._isRotated90()) {
-        return (tRect.top + tRect.height / 2) - rootRect.top;
+        return ((tRect.top + tRect.height / 2) - rootRect.top) / Math.max(0.15, sc.x);
       }
-      return (tRect.left + tRect.width / 2) - rootRect.left;
+      return ((tRect.left + tRect.width / 2) - rootRect.left) / Math.max(0.15, sc.x);
     }
 
     _getFrontierCardMetrics(nid, isCur) {

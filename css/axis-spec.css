@@ -1,0 +1,397 @@
+/* ==========================================================================
+ * Tianma Interactive Theater — Axis Spec V2.2 Styles
+ * Implements the Figma R&D Handoff Spec:
+ *   1. Dense Branch Dot Clustering (8.5x6pt double-layer crescent) & Proximity Expand (160ms/180ms)
+ *   2. 3-Tier Segment Container Templates (S/M/L = 1 : 2 : 3.5) + Optional Tier Color Inspection
+ *   3. Chapter + Segment/Branch Preview Card Anchor + Single-line Ellipsis Synopsis
+ *   4. Zero-conflict synergy with 500ms Dwell Detail-Expand
+ * ========================================================================== */
+
+/* Segment inner layer uses absolute-positioned overlay for dots so clustering/expanding never jitters segments */
+.tp-root.avs-enabled .tp-rail-track {
+  height: 40px;
+}
+
+.tp-root.avs-enabled .av2-viewport {
+  height: 40px;
+}
+
+.tp-root.avs-enabled .av2-inner {
+  gap: 2px;
+}
+
+/* Smooth 160ms proximity expand / 180ms collapse transitions (Spec 3.1) */
+.tp-root.avs-enabled .av2-rail-root.is-cluster-anim .av2-seg {
+  transition: width 160ms cubic-bezier(0.22, 1, 0.36, 1), height 160ms ease, background 160ms ease, opacity 160ms ease;
+}
+
+.tp-root.avs-enabled .av2-rail-root.is-cluster-collapse .av2-seg {
+  transition: width 180ms cubic-bezier(0.22, 1, 0.36, 1), height 160ms ease, background 160ms ease, opacity 160ms ease;
+}
+
+.tp-root.avs-enabled .av2-rail-root.is-cluster-anim .avs-dot,
+.tp-root.avs-enabled .av2-rail-root.is-cluster-anim .avs-chap-sep,
+.tp-root.avs-enabled .av2-rail-root.is-cluster-anim .avs-prox-zone {
+  transition: left 160ms cubic-bezier(0.22, 1, 0.36, 1), width 160ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+}
+
+.tp-root.avs-enabled .av2-rail-root.is-cluster-collapse .avs-dot,
+.tp-root.avs-enabled .av2-rail-root.is-cluster-collapse .avs-chap-sep,
+.tp-root.avs-enabled .av2-rail-root.is-cluster-collapse .avs-prox-zone {
+  transition: left 180ms cubic-bezier(0.22, 1, 0.36, 1), width 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+}
+
+/* Optional S / M / L Tier Color Visualization Mode (Console Toggle) */
+.tp-root.avs-tier-colors .av2-seg[data-tier="S"] {
+  background: rgba(56, 189, 248, 0.34);
+}
+.tp-root.avs-tier-colors .av2-seg[data-tier="S"] .av2-seg-fill {
+  background: #38bdf8 !important;
+}
+.tp-root.avs-tier-colors .av2-seg[data-tier="M"] {
+  background: rgba(245, 196, 0, 0.34);
+}
+.tp-root.avs-tier-colors .av2-seg[data-tier="M"] .av2-seg-fill {
+  background: #f5c400 !important;
+}
+.tp-root.avs-tier-colors .av2-seg[data-tier="L"] {
+  background: rgba(255, 58, 58, 0.34);
+}
+.tp-root.avs-tier-colors .av2-seg[data-tier="L"] .av2-seg-fill {
+  background: #ff3a3a !important;
+}
+
+/* Absolute overlay layer inside .av2-inner for single dots, stacked cluster dots, chapter dividers, and proximity zone */
+.avs-node-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+/* Subtle proximity expansion highlight zone behind fanned-out cluster */
+.avs-prox-zone {
+  position: absolute;
+  top: 50%;
+  height: 22px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(255, 58, 58, 0.20);
+  border: 1px dashed rgba(255, 100, 100, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.avs-prox-zone.is-active {
+  opacity: 1;
+}
+
+/* Chapter boundary marker (shown clearly in cross-chapter scenario so non-merging across chapters is unmistakable) */
+.avs-chap-sep {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 15px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: rgba(245, 196, 0, 0.90);
+  box-shadow: 0 0 6px rgba(245, 196, 0, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+  transition: opacity 160ms ease;
+}
+
+.tp-root.avs-show-chap-seps .avs-chap-sep,
+.tp-root.avs-tier-colors .av2-rail-root.is-overview .avs-chap-sep {
+  opacity: 1;
+}
+
+/* Branch & Game Dots inside .avs-node-layer */
+.avs-dot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffffff;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1.2px rgba(10, 10, 14, 0.85);
+  z-index: 4;
+  pointer-events: none;
+}
+
+.avs-dot.is-unreached {
+  background: rgba(255, 255, 255, 0.42);
+}
+
+.avs-dot.is-game {
+  border-radius: 1.5px;
+  background: #ffd478;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.92);
+}
+
+/* Active Scrubbing / Overview styling (crisp white dots matching Ref Image 2; active/snapped dot turns RED 9pt + halo) */
+.tp-root.is-scrubbing .avs-dot:not(.is-cluster):not(.is-game) {
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(14, 14, 18, 0.92);
+}
+
+.tp-root.is-scrubbing .avs-dot.is-unreached:not(.is-cluster):not(.is-game) {
+  background: rgba(255, 255, 255, 0.62);
+}
+
+/* Expanded member dots inside an active cluster */
+.avs-dot.is-in-expanded {
+  width: 7px !important;
+  height: 7px !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 1.6px rgba(14, 14, 18, 0.96), 0 0 6px rgba(255, 255, 255, 0.35) !important;
+  z-index: 7;
+}
+
+/* Outer tucked dots in 5-dot fish-eye focus mode (>5 dots in one cluster) */
+.avs-dot.is-fisheye-edge {
+  width: 5px !important;
+  height: 5px !important;
+  opacity: 0.62 !important;
+}
+
+/* Stacked Crescent Cluster Dot (Exact Spec: 8.5x6pt = 6pt front solid white + 2.5pt right-offset 42% translucent white back crescent + 1.5pt dark cutout) */
+.avs-dot.is-cluster {
+  width: 6px;
+  height: 6px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px #121215;
+  z-index: 6;
+}
+
+.avs-dot.is-cluster::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 2.5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.44);
+  z-index: -1;
+}
+
+/* Optional subtle cluster count micro-pill above cluster dots when HUD is enabled */
+.avs-cluster-tag {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(34, 28, 12, 0.9);
+  border: 0.5px solid rgba(245, 196, 0, 0.52);
+  color: #f5c400;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.tp-root.avs-hud-on .av2-rail-root.is-overview .avs-dot.is-cluster .avs-cluster-tag {
+  opacity: 1;
+}
+
+/* Magnetic Snapped Branch Dot: 9pt solid red + white ring + red halo (Spec 1 & Ref Image 2) */
+.avs-dot.is-snapped {
+  width: 9px !important;
+  height: 9px !important;
+  background: #ff3a3a !important;
+  box-shadow: 0 0 0 1.8px #ffffff, 0 0 0 5px rgba(255, 58, 58, 0.34), 0 0 12px rgba(255, 58, 58, 0.95) !important;
+  z-index: 10 !important;
+}
+
+/* Hide normal thumb glow softly when snapped directly on a branch dot so the red snapped dot shines clearly */
+.av2-rail-root.has-snapped-dot .av2-thumb {
+  opacity: 0.12;
+}
+
+/* Upgraded Scrub Preview Card Header: Chapter + Segment/Branch Name + Tier Badge (Spec 3.1 Redline) */
+.avs-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 100%;
+  padding: 0 12px;
+}
+
+.avs-preview-ch {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f5c400;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.avs-preview-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 185px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+.avs-preview-tier {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+  background: rgba(255, 255, 255, 0.14);
+  border: 0.5px solid rgba(255, 255, 255, 0.22);
+  color: #f4f4f6;
+}
+
+.avs-preview-tier[data-tier="S"] { background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.55); color: #7dd3fc; }
+.avs-preview-tier[data-tier="M"] { background: rgba(245, 196, 0, 0.20); border-color: rgba(245, 196, 0, 0.55); color: #fde047; }
+.avs-preview-tier[data-tier="L"] { background: rgba(255, 58, 58, 0.22); border-color: rgba(255, 58, 58, 0.55); color: #ff8080; }
+
+/* Force single-line ellipsis on scrub synopsis (Spec 3.1) */
+.tp-root.avs-enabled .tp-scrub-synopsis {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 280px;
+  margin-top: 2px !important;
+}
+
+.tp-root.avs-enabled.mode-landscape .tp-scrub-synopsis {
+  max-width: 380px;
+}
+
+/* Subtle hint pill below scrub time */
+.avs-scrub-hint {
+  margin-top: 5px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(16, 16, 20, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.86);
+  white-space: nowrap;
+}
+
+.avs-scrub-hint[data-state="cluster"] {
+  border-color: rgba(255, 84, 84, 0.55);
+  color: #ffb4b4;
+}
+
+.avs-scrub-hint[data-state="detail"] {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #93e5ff;
+}
+
+/* HUD color states */
+.av2-state-hud[data-mode="cluster"] .av2-state-dot { background: #f5c400; box-shadow: 0 0 6px #f5c400; }
+.av2-state-hud[data-mode="cluster"] { border-color: rgba(245, 196, 0, 0.52); }
+
+/* Mobile Console Trigger Pill (subtle frosted button at top-left so user can easily switch all scenarios on phone!) */
+.avs-mobile-console-btn {
+  display: none;
+}
+
+@media (max-width: 480px), (max-height: 500px), (hover: none) and (pointer: coarse) {
+  .avs-mobile-console-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    left: calc(env(safe-area-inset-left, 0px) + 12px);
+    z-index: 262;
+    height: 30px;
+    padding: 0 11px;
+    border-radius: 999px;
+    background: rgba(20, 20, 26, 0.76);
+    border: 1px solid rgba(245, 196, 0, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: #fde047;
+    font-size: 11.5px;
+    font-weight: 700;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  }
+  .tm-phone.is-landscape .avs-mobile-console-btn,
+  .tm-phone.is-mobile-rotated .avs-mobile-console-btn {
+    top: 10px;
+    left: max(12px, env(safe-area-inset-left, 12px));
+  }
+  /* Shift HUD cleanly below the mobile console pill so they never collide */
+  .tp-root.avs-enabled .av2-state-hud {
+    top: max(48px, calc(env(safe-area-inset-top, 0px) + 46px));
+    left: max(12px, calc(env(safe-area-inset-left, 0px) + 12px));
+  }
+  .tp-root.avs-enabled.mode-landscape .av2-state-hud {
+    top: 46px;
+    left: max(14px, calc(env(safe-area-inset-left, 0px) + 12px));
+  }
+}
+
+/* Compact grouped console rows on Desktop & Mobile */
+.avs-dock {
+  max-width: 1240px !important;
+  border-radius: 18px !important;
+  padding: 8px 12px !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+}
+
+.avs-dock-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+
+.avs-dock-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f5c400;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+.tm-dock-btn.is-gold.is-active {
+  color: #111;
+  background: #f5c400;
+  border-color: #fde047;
+  font-weight: 700;
+}
+
+.tm-dock-btn.is-blue.is-active {
+  color: #e0f2fe;
+  background: rgba(56, 189, 248, 0.24);
+  border-color: rgba(56, 189, 248, 0.72);
+}
+
+.tm-dock-btn.is-warn.is-active {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.28);
+  border-color: rgba(248, 113, 113, 0.75);
+}

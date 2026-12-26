@@ -804,6 +804,27 @@
       requestAnimationFrame(() => this._av2Render(null, null, false));
     }
 
+    _av2GetViewportWidth() {
+      const el = this.el?.railTrack;
+      if (el) {
+        const layoutW = el.clientWidth || el.offsetWidth;
+        if (layoutW >= 100) return Math.round(layoutW);
+        const r = el.getBoundingClientRect();
+        const sc = this._getVisualScale ? this._getVisualScale().x : 1;
+        const w = (this._isRotated90() ? r.height : r.width) / Math.max(0.15, sc);
+        if (w >= 100) return Math.round(w);
+      }
+      return this.state.mode === 'portrait' ? 362 : 820;
+    }
+
+    _av2GetViewportLeft() {
+      const rootRect = this.el.root.getBoundingClientRect();
+      const trackRect = this.el.railTrack.getBoundingClientRect();
+      const sc = this._getVisualScale ? this._getVisualScale().x : 1;
+      const raw = this._isRotated90() ? (trackRect.top - rootRect.top) : (trackRect.left - rootRect.left);
+      return raw / Math.max(0.15, sc);
+    }
+
     _av2Render(overrideNodeId = null, overrideTime = null, animate = false, customDetailOffset = null, anchorThumbScreenX = null) {
       if (!this.el?.railTrack || this.state.degraded) return;
       const av2 = this._ensureAv2();
@@ -811,8 +832,7 @@
       const isTrialLocked = this.state.trialMode && !this.state.purchased;
       const dom = this._av2EnsureDom(segs, isTrialLocked);
 
-      const trackRect = this.el.railTrack.getBoundingClientRect();
-      const vpW = Math.max(120, Math.round(this._isRotated90() ? trackRect.height : trackRect.width) || (this.state.mode === 'portrait' ? 362 : 820));
+      const vpW = this._av2GetViewportWidth();
 
       const layout = this._av2ComputeLayout(av2.mode, av2.detailIdx, vpW, segs, targetTotal, furthestTotal, customDetailOffset, anchorThumbScreenX);
       av2.lastLayout = layout;
@@ -1007,8 +1027,7 @@
         vibrate(8);
 
         const { segs, furthestTotal, targetTotal } = this._av2GetWatchedSegments(drag.origNodeId, drag.origTime);
-        const trackRect = this.el.railTrack.getBoundingClientRect();
-        const vpW = Math.max(120, Math.round(this._isRotated90() ? trackRect.height : trackRect.width) || (this.state.mode === 'portrait' ? 362 : 820));
+        const vpW = this._av2GetViewportWidth();
         const normProbe = this._av2ComputeLayout('normal', null, vpW, segs, targetTotal, furthestTotal);
         const isOverflow = Boolean(normProbe && normProbe.isOverflow);
 
@@ -1057,9 +1076,7 @@
 
         clearTimers();
         const pt = this._eventToLocal(e);
-        const rootRect = this.el.root.getBoundingClientRect();
-        const trackRect = this.el.railTrack.getBoundingClientRect();
-        const vpLeft = this._isRotated90() ? (trackRect.top - rootRect.top) : (trackRect.left - rootRect.left);
+        const vpLeft = this._av2GetViewportLeft();
         const { segs, furthestTotal, targetTotal } = this._av2GetWatchedSegments();
         const res = this._av2ResolveTotal(targetTotal, segs);
 
@@ -1143,12 +1160,42 @@
           const layout = av2.lastLayout || this._av2Render(drag.origNodeId, drag.origTime, false);
           if (!layout) return;
 
-          let rawScreenX = drag.anchorScreenX + (pt.x - drag.anchorPtrX);
-
           const maxScreenX = layout.furthestInnerX - layout.offsetX;
+          const dx = pt.x - drag.anchorPtrX;
+          const railRightLocalX = drag.vpLeft + maxScreenX;
+          const railLeftLocalX = drag.vpLeft;
+
+          // Progressive edge catch-up: guarantees dragging to the physical right/left rail edge ALWAYS reaches 100%/0%
+          // with zero jump on touchdown, even if finger landed offset from the thumb!
+          let mappedDx = dx;
+          if (dx > 0 && drag.anchorPtrX > drag.vpLeft + drag.anchorScreenX + 4) {
+            const remainScreen = Math.max(0, maxScreenX - drag.anchorScreenX);
+            const remainFinger = Math.max(18, railRightLocalX - drag.anchorPtrX);
+            const gain = Math.min(2.8, Math.max(1, remainScreen / remainFinger));
+            mappedDx = dx * gain;
+          } else if (dx < 0 && drag.anchorPtrX < drag.vpLeft + drag.anchorScreenX - 4) {
+            const remainScreen = Math.max(0, drag.anchorScreenX);
+            const remainFinger = Math.max(18, drag.anchorPtrX - railLeftLocalX);
+            const gain = Math.min(2.8, Math.max(1, remainScreen / remainFinger));
+            mappedDx = dx * gain;
+          }
+
+          let rawScreenX = drag.anchorScreenX + mappedDx;
+
           if (rawScreenX > maxScreenX + 4) {
             this._av2ShowBlockBubble(blockMsg);
             rawScreenX = maxScreenX;
+            // Rebase anchor slightly inside edge so reversing leftward has zero dead-zone
+            if (pt.x > railRightLocalX + 12) {
+              drag.anchorPtrX = pt.x;
+              drag.anchorScreenX = maxScreenX;
+            }
+          } else if (rawScreenX < 0) {
+            rawScreenX = 0;
+            if (pt.x < railLeftLocalX - 6) {
+              drag.anchorPtrX = pt.x;
+              drag.anchorScreenX = 0;
+            }
           }
           rawScreenX = Math.max(0, Math.min(maxScreenX, rawScreenX));
 
@@ -1363,9 +1410,11 @@
         const rootRect = this.el.root.getBoundingClientRect();
         const tRect = av2.dom.thumb.getBoundingClientRect();
         if (tRect.width || tRect.height) {
-          return this._isRotated90()
+          const sc = this._getVisualScale ? this._getVisualScale().x : 1;
+          const raw = this._isRotated90()
             ? (tRect.top + tRect.height / 2) - rootRect.top
             : (tRect.left + tRect.width / 2) - rootRect.left;
+          return raw / Math.max(0.15, sc);
         }
       }
       return super._measureRailThumbLocalX();
