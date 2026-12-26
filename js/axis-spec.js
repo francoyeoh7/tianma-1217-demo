@@ -948,11 +948,18 @@
       const rootId = 'wt_root';
       nodes.push({ id: rootId, tier: 0, idx: 0, title: '关键分岔点', thumb: baseThumbs[0], state: 'explored', parentId: null });
 
-      // Distribute N leaves evenly across midCount parent branches (e.g. 8 -> [2,2,2,2], 10 -> [3,3,2,2])
-      const perMid = new Array(midCount).fill(Math.floor(N / midCount));
-      for (let i = 0; i < N % midCount; i++) perMid[i]++;
+      // Symmetric branch distribution around center spine X = 0!
+      // 4->[2,2], 5->[2,1,2], 6->[2,2,2], 8->[2,2,2,2], 10->[2,3,3,2], 12->[3,3,3,3]
+      let perMid;
+      if (N === 5) perMid = [2, 1, 2];
+      else if (N === 10) perMid = [2, 3, 3, 2];
+      else {
+        perMid = new Array(midCount).fill(Math.floor(N / midCount));
+        for (let i = 0; i < N % midCount; i++) perMid[i]++;
+      }
 
-      const activeMid = Math.min(midCount - 1, Math.floor(midCount / 2) - (midCount >= 4 ? 1 : 0));
+      const activeMid = Math.floor((midCount - 1) / 2);
+      const centerLeafTarget = Math.floor((N - 1) / 2);
       let activeLeafId = null;
       let leafCursor = 0;
 
@@ -975,8 +982,8 @@
         for (let k = 0; k < perMid[m]; k++) {
           const li = leafCursor++;
           const leafId = `wt_l_${li}`;
-          const isLeafActive = isMidActive && k === Math.min(perMid[m] - 1, 1);
-          const isLeafLocked = isMidLocked || (!isLeafActive && k % 2 === 1);
+          const isLeafActive = li === centerLeafTarget || (isMidActive && perMid[m] === 1);
+          const isLeafLocked = isMidLocked || (!isLeafActive && li % 3 === 1);
           if (isLeafActive) activeLeafId = leafId;
           const letter = String.fromCharCode(65 + k);
           nodes.push({
@@ -1393,9 +1400,24 @@
       if (avs.treeBranchOverride && this._avsActiveTreeNodeId && this._nodePositions?.[this._avsActiveTreeNodeId]) {
         const pos = this._nodePositions[this._avsActiveTreeNodeId];
         const vp = this.el.treeViewport;
-        const targetLeft = Math.max(0, Math.round(pos.x + pos.w / 2 - vp.clientWidth / 2));
-        const rawTop = Math.max(0, Math.round(pos.y + pos.h / 2 - vp.clientHeight / 2));
-        const targetTop = (this.state.mode === 'portrait' && (pos.y + pos.h + 24) <= vp.clientHeight) ? 0 : rawTop;
+        const isPort = this.state.mode === 'portrait';
+        const spine = avs.treeSpine || (isPort ? (avs.treeLastDim.w / 2) : (avs.treeLastDim.h / 2));
+
+        let targetLeft, targetTop;
+        if (isPort) {
+          // Default align dead-center on global spine X = 0 so header, root, and tree are perfectly centered!
+          const spineLeft = Math.max(0, Math.round(spine - vp.clientWidth / 2));
+          const nodeVisibleAtSpine = (pos.x >= spineLeft + 16) && (pos.x + pos.w <= spineLeft + vp.clientWidth - 16);
+          targetLeft = nodeVisibleAtSpine ? spineLeft : Math.max(0, Math.round(pos.x + pos.w / 2 - vp.clientWidth / 2));
+          const rawTop = Math.max(0, Math.round(pos.y + pos.h / 2 - vp.clientHeight / 2));
+          targetTop = ((pos.y + pos.h + 24) <= vp.clientHeight) ? 0 : rawTop;
+        } else {
+          const spineTop = Math.max(0, Math.round(spine - vp.clientHeight / 2));
+          const nodeVisibleAtSpine = (pos.y >= spineTop + 12) && (pos.y + pos.h <= spineTop + vp.clientHeight - 12);
+          targetTop = nodeVisibleAtSpine ? spineTop : Math.max(0, Math.round(pos.y + pos.h / 2 - vp.clientHeight / 2));
+          targetLeft = Math.max(0, Math.round(pos.x + pos.w / 2 - vp.clientWidth / 2));
+        }
+
         vp.scrollTo({
           left: targetLeft,
           top: targetTop,
