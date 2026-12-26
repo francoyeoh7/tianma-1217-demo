@@ -444,8 +444,8 @@
   z-index: 16;
   display: none;
   align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
+  gap: 6px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: rgba(18, 18, 22, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -455,6 +455,13 @@
   font-weight: 600;
   color: rgba(255, 255, 255, 0.9);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+
+.avs-tree-meta-bar.is-narrowed {
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #bae6fd;
 }
 
 .tp-root.mode-landscape .avs-tree-meta-bar {
@@ -463,24 +470,6 @@
 
 .avs-tree-meta-bar.is-show {
   display: inline-flex;
-}
-
-.avs-tree-zoom-btn {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-
-.avs-tree-zoom-btn:hover {
-  background: rgba(255, 58, 58, 0.36);
 }
 
 /* Soft boundary light cue when reaching canvas edge (no toast / no modal!) */
