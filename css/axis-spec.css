@@ -105,43 +105,10 @@
   z-index: 6;
 }
 
-/* Subtle proximity expansion highlight zone behind fanned-out cluster */
-.avs-prox-zone {
-  position: absolute;
-  top: 50%;
-  height: 22px;
-  transform: translateY(-50%);
-  border-radius: 999px;
-  background: rgba(255, 58, 58, 0.20);
-  border: 1px dashed rgba(255, 100, 100, 0.72);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.avs-prox-zone.is-active {
-  opacity: 1;
-}
-
-/* Chapter boundary marker (shown clearly in cross-chapter scenario so non-merging across chapters is unmistakable) */
+/* Proximity zone dashed box & vertical gold chapter sticks removed per Direction B clean UI */
+.avs-prox-zone,
 .avs-chap-sep {
-  position: absolute;
-  top: 50%;
-  width: 2px;
-  height: 15px;
-  transform: translate(-50%, -50%);
-  border-radius: 2px;
-  background: rgba(245, 196, 0, 0.90);
-  box-shadow: 0 0 6px rgba(245, 196, 0, 0.55);
-  opacity: 0;
-  pointer-events: none;
-  z-index: 3;
-  transition: opacity 160ms ease;
-}
-
-.tp-root.avs-show-chap-seps .avs-chap-sep,
-.tp-root.avs-tier-colors .av2-rail-root.is-overview .avs-chap-sep {
-  opacity: 1;
+  display: none !important;
 }
 
 /* Branch & Game Dots inside .avs-node-layer */

@@ -48,35 +48,35 @@
     } catch (_) {}
   }
 
-  /* ========== 7 SPEC-ALIGNED SCENARIO PRESET BUILDER ========== */
+  /* ========== 7 SPEC-ALIGNED SCENARIO PRESET BUILDER (DIRECTION B: UNIFIED DWELL ZOOM) ========== */
   const PRESET_META = {
     mixed10s10m: {
       name: '① 10s vs 10min 悬殊混合',
-      desc: '混合多段 10~18s 短段与 10:00 超长章：切「纯线性」即可直观对比三档模板优势'
+      desc: '全览拖动全程稳定不变形；停在聚合点或 10:00 长段上 0.45s 统一局部放大'
     },
     denseCluster: {
       name: '② 高频短段密集聚簇',
-      desc: '左侧连续短段圆点间距 <16pt 自动合并为月牙簇，拖近 ±24pt 零延迟展开定位'
+      desc: '左侧密集分支自动合并为双层月牙点；拖动不抖动，停在月牙点 0.45s 局部放大选分支'
     },
     crossChapGuard: {
       name: '③ 跨章边界禁合并',
-      desc: '第1章末与第2章首节点间距 <12pt，验证绝不跨章合并（金线标示章节边界）'
+      desc: '相邻章节边界即使很近也不跨章混簇；停顿 0.45s 统一局部展开查看'
     },
     fisheyeDense: {
-      name: '④ 单簇超5点鱼眼保护',
-      desc: '第1章连续 6 个极密分支合并为单簇，靠近触发 5 点焦点鱼眼波浪展开'
+      name: '④ 单簇超5点密集分支',
+      desc: '第1章连续 6 个短分支合并成单簇；拖动不抖动，停顿 0.45s 局部放大全数展开'
     },
     extreme30: {
       name: '⑤ 超多段合并容器',
-      desc: '超过单屏下限容量（竖>20/横>36）→ 同章自动合并容器（带叠影尾边），停顿0.5s拆开查看小段'
+      desc: '超过单屏容量自动同章合并容器；停在合并段或聚合点 0.45s 统一局部拆开'
     },
     underScreen: {
       name: '⑥ 未超单屏·从头生长',
-      desc: '触发第1阶段：直接采用三档基准宽 B_i，前沿段按已看占比生长不剧透剩余时长'
+      desc: '直接按 S/M/L 固定模板宽显示，前沿段按已看进度平滑生长不剧透'
     },
     sparseLong: {
       name: '⑦ 稀疏长段·独立单点',
-      desc: '全部分支中心距 ≥20pt，验证不误合并，全部保持独立清晰单点'
+      desc: '全部分支间距充足，保持独立单点，停顿 0.45s 放大长段精调'
     }
   };
 
@@ -470,7 +470,8 @@
           lastClusterCount: 0,
           lastMergedGroupCount: 0,
           lastFisheyeActive: false,
-          expandedGroupRange: null // [startSegIdx, endSegIdx] when dwelling inside a merged container
+          expandedGroupRange: null, // [startSegIdx, endSegIdx] when dwelling on a merged container OR cluster dot!
+          expandedReason: null      // 'cluster' | 'merged' | 'segment'
         };
       }
       return this._avs;
@@ -508,7 +509,7 @@
       if (!avs.previewHintEl) {
         const hint = document.createElement('div');
         hint.className = 'avs-scrub-hint';
-        hint.textContent = '靠近聚合点自动展开 · 段内停顿 0.5s 局部精调';
+        hint.textContent = '全览拖动定位 · 停顿 0.45s 局部放大（展开节点与段落）';
         this.el.scrubPreview.appendChild(hint);
         avs.previewHintEl = hint;
       }
@@ -616,13 +617,13 @@
       const isP = this.state.mode === 'portrait';
       return {
         isP,
-        dMin: isP ? 16 : 20,      // Merge threshold D_min
-        rIn: isP ? 24 : 32,       // Proximity activate radius
-        rOut: isP ? 16 : 22,      // Hysteresis collapse buffer outside expanded span
-        dExp: isP ? 14 : 18,      // Expanded spacing between dots
-        snapR: isP ? 5.8 : 6.8,   // Magnetic snap radius (±5~6pt / ±6~7pt)
-        maxClusterDots: 6,        // Strict max <= 6 dots per cluster
-        fisheyeThreshold: 5       // >5 dots triggers 5-dot focus fish-eye
+        dMin: isP ? 16.5 : 22.5,  // Merge when hitting 14pt(P)/20pt(L) floor + 2pt gap (16pt / 22pt center-to-center)
+        rIn: isP ? 24 : 32,
+        rOut: isP ? 16 : 22,
+        dExp: isP ? 14 : 18,
+        snapR: isP ? 5.8 : 6.8,
+        maxClusterDots: 6,
+        fisheyeThreshold: 5
       };
     }
 
@@ -1088,13 +1089,9 @@
       const multiClusters = clusters.filter(c => c.members.length >= 2);
       avs.lastClusterCount = multiClusters.length;
 
-      let activeCluster = null;
-      if (effectiveMode === 'overview' && avs.clusteringEnabled && avs.activeClusterId) {
-        activeCluster = multiClusters.find(c => c.id === avs.activeClusterId) || null;
-        if (!activeCluster) avs.activeClusterId = null;
-      } else {
-        avs.activeClusterId = null;
-      }
+      // Direction B: Overview NEVER morphs/twitches during drag — activeCluster is always null in overview!
+      const activeCluster = null;
+      avs.activeClusterId = null;
 
       // 4. Select final visual bars (`visualBars`) — either merged groups (Stage 3 overview, not expanding that group) or individual segments!
       let visualBars = [];       // [{ domIdx, hideIdxs, x, w, end, segIndices, startTime, endTime, watchedDur, tier, mergedCount, crossChapter }]
@@ -1188,28 +1185,28 @@
             widths = baseForExpand;
           }
         } else {
-          // Detail-expand (500ms dwell):
-          // If dwelled inside a MERGED group -> unmerge & expand ALL sub-segments of that group across ~82% of viewport!
-          // Otherwise -> expand single focused segment to ~84% of viewport!
+          // Detail-expand (Direction B unified 0.45s dwell!):
+          // - If dwelled on a CLUSTER DOT or MERGED GROUP -> unfold ALL segments in that range cleanly so every hidden dot & segment pops open!
+          // - If dwelled on a SINGLE SEGMENT -> expand that segment smoothly to ~84% of viewport width!
           const grp = avs.expandedGroupRange;
           if (grp && grp.length === 2 && grp[1] > grp[0]) {
             const [gs, ge] = grp;
             const cnt = ge - gs + 1;
             const targetGrpW = Math.round(safeVpW * 0.84) - Math.max(0, (cnt - 1) * SEG_GAP);
             const sumNat = Math.max(1, segs.slice(gs, ge + 1).reduce((a, s) => a + naturalWidths[s.idx], 0));
-            const subMin = isPortrait ? 38 : 64;
+            const subMin = isPortrait ? 46 : 74;
             widths = ovUnitWidths.map((w, i) => {
               if (i >= gs && i <= ge) {
                 return Math.max(subMin, (naturalWidths[i] / sumNat) * targetGrpW);
               }
-              return Math.max(isPortrait ? 18 : 26, w);
+              return Math.max(isPortrait ? 24 : 34, w);
             });
           } else {
             const focus = Math.max(0, Math.min(segs.length - 1, detailIdx ?? 0));
             const maxDetailW = Math.round(safeVpW * 0.84);
             const minDetailW = Math.min(maxDetailW, isPortrait ? 240 : 420);
             const expandedW = Math.max(minDetailW, Math.min(maxDetailW, Math.round(naturalWidths[focus] * 1.75)));
-            widths = ovUnitWidths.map((w, i) => (i === focus ? expandedW : Math.max(isPortrait ? 20 : 28, w)));
+            widths = ovUnitWidths.map((w, i) => (i === focus ? expandedW : Math.max(isPortrait ? 24 : 34, w)));
           }
         }
         avs.lastFisheyeActive = fisheyeActive;
@@ -1714,14 +1711,15 @@
         dom.futureTrack.style.width = `${tailW.toFixed(1)}px`;
       }
 
-      // Floating segment / merged-group title pill in detail mode
+      // Floating segment / unfolded-region title pill in detail mode
       if (layout.mode === 'detail' && av2.detailIdx !== null && segs[av2.detailIdx]) {
         const grp = avs.expandedGroupRange;
         if (grp && grp.length === 2 && grp[1] > grp[0] && layout.segRects[grp[0]] && layout.segRects[grp[1]]) {
           const sBar = layout.segRects[grp[0]];
           const eBar = layout.segRects[grp[1]];
           const centerX = Math.max(82, Math.min(vpW - 82, ((sBar.x + eBar.end) / 2) - layout.offsetX));
-          dom.label.textContent = `已展开合并容器（×${grp[1] - grp[0] + 1}段）· ${segs[av2.detailIdx].title}`;
+          const prefix = avs.expandedReason === 'cluster' ? '局部放大 · 已展开分支' : '局部放大 · 已展开段落';
+          dom.label.textContent = `${prefix} · ${segs[av2.detailIdx].title}`;
           dom.label.style.left = `${centerX.toFixed(1)}px`;
           dom.label.classList.add('is-show');
         } else {
@@ -1748,26 +1746,23 @@
       } else if (layout.mode === 'detail' && segs[av2.detailIdx]) {
         const grp = avs.expandedGroupRange;
         if (grp && grp.length === 2 && grp[1] > grp[0]) {
-          this._updateAv2Hud(`已展开合并容器 · ×${grp[1] - grp[0] + 1}段`, 'detail');
+          this._updateAv2Hud(
+            avs.expandedReason === 'cluster' ? '局部放大 · 密集分支已展开' : '局部放大 · 合并段落已展开',
+            'detail'
+          );
         } else {
           const seg = segs[av2.detailIdx];
           const tier = classifyTier(seg.fullDur);
-          this._updateAv2Hud(`停留精调 · ${tier.label} ${fmtMMSS(seg.fullDur)}（84%展开）`, 'detail');
+          this._updateAv2Hud(`局部放大 · ${tier.label} ${fmtMMSS(seg.fullDur)}`, 'detail');
         }
       } else if (layout.mode === 'overview') {
-        if (layout.activeCluster) {
-          const cnt = layout.activeCluster.members.length;
-          const modeLabel = layout.fisheyeActive ? `5点鱼眼展开(×${cnt})` : `近场展开(×${cnt}点·端点锁定)`;
-          this._updateAv2Hud(`${modeLabel} · ${tplTxt}`, 'cluster');
-        } else {
-          const clInfo = avs.clusteringEnabled
-            ? (layout.clusters.length ? `聚合${layout.clusters.length}簇` : '全独立单点')
-            : '聚簇关(原密点)';
-          this._updateAv2Hud(`全览 · ${tplTxt} · ${clInfo}`, 'overview');
-        }
+        const clInfo = avs.clusteringEnabled
+          ? (layout.clusters.length ? `已聚簇(停顿0.45s放大)` : '全独立单点')
+          : '聚簇关';
+        this._updateAv2Hud(`全览稳定 · ${tplTxt} · ${clInfo}`, 'overview');
       } else {
         const lbl = this.state.scrubbing
-          ? `1:1 拖动 · ${stageDesc}未超屏`
+          ? `1:1 拖动 · 未超屏`
           : `${tplTxt} · ${segs.length}段 · ${layout.isOverflow ? '常态右延' : '基准生长中'}`;
         this._updateAv2Hud(lbl, this.state.scrubbing ? 'overview' : 'normal');
       }
@@ -1840,17 +1835,10 @@
         const lay = av2.lastLayout;
         if (av2.mode === 'detail') {
           avs.previewHintEl.dataset.state = 'detail';
-          avs.previewHintEl.textContent = '局部精调中 · 慢拖秒级定位，快滑退回全览';
-        } else if (lay && lay.activeCluster) {
-          avs.previewHintEl.dataset.state = 'cluster';
-          avs.previewHintEl.textContent = lay.fisheyeActive
-            ? `5点焦点鱼眼展开（簇内${lay.activeCluster.members.length}分支）· 磁吸定位松手选`
-            : `聚合簇已展开（${lay.activeCluster.members.length}个真实分支）· 滑离外扩自动收起`;
+          avs.previewHintEl.textContent = '局部放大中 · 慢拖选分支或调画面，快滑退回全览';
         } else if (lay && lay.mode === 'overview') {
           avs.previewHintEl.dataset.state = 'overview';
-          avs.previewHintEl.textContent = lay.clusters && lay.clusters.length
-            ? '拖近聚合点自动展开 · 段内停顿 0.5s 局部精调'
-            : '全览粗定位 · 段内停顿 0.5s 局部精调';
+          avs.previewHintEl.textContent = '全览粗定位 · 停顿 0.45s 局部放大（展开节点与段落）';
         } else {
           avs.previewHintEl.dataset.state = 'normal';
           avs.previewHintEl.textContent = '未超单屏 · 1:1 绝对跟手拖动';
@@ -1864,10 +1852,10 @@
       const avs = this._ensureAvs();
       const HOLD_ACTIVATE_MS = 180;
       const DRAG_ACTIVATE_PX = 6;
-      const DWELL_MOVE_MIN_PX = 14;
+      const DWELL_MOVE_MIN_PX = 12;
       const DWELL_JITTER_PX = 4;
       const DWELL_MAX_VEL = 18;
-      const DWELL_HOLD_MS = 500;       // Exact Spec: >= 500ms stationary dwell inside segment bar!
+      const DWELL_HOLD_MS = 450;       // Direction B Unified Dwell: 0.45s zooms open cluster dots, merged containers, OR long segments!
       const FAST_RETURN_VEL = 240;
       const FAST_RETURN_MS = 70;
       const MODE_COOLDOWN_MS = 300;
@@ -1897,16 +1885,46 @@
             return;
           }
           const elapsed = now - drag.dwellSince;
-          if (elapsed >= 130 && elapsed < DWELL_HOLD_MS) {
+          if (elapsed >= 120 && elapsed < DWELL_HOLD_MS) {
             if (av2.dom) av2.dom.root.classList.add('is-dwelling');
           } else if (elapsed >= DWELL_HOLD_MS) {
             if (av2.dom) av2.dom.root.classList.remove('is-dwelling');
             const { segs, furthestTotal } = this._av2GetWatchedSegments();
             const res = this._av2ResolveTotal(drag.currentTotal, segs);
-            // If dwelling inside a MERGED container, unfold that entire merged group!
-            const ovGroups = av2.lastLayout?.overviewGroups || [];
+            const lay = av2.lastLayout;
+            const thumbX = drag.lastThumbScreenX;
+            const params = this._specParams();
+
+            // UNIFIED DIRECTION B EXPANSION TARGET:
+            // 1) Stopped on/near a stacked cluster dot -> unfold ALL segments spanning that cluster (+1 adjacent for context)!
+            // 2) Stopped inside a merged container -> unfold ALL sub-segments of that merged group!
+            // 3) Stopped inside a normal/long single segment -> expand that single segment to 84%!
+            let hitCluster = null;
+            if (lay && Array.isArray(lay.clusters)) {
+              let bestD = (params.isP ? 22 : 28) + 0.01;
+              for (const cl of lay.clusters) {
+                const liveFirst = lay.renderDots.find(d => d.key === cl.id);
+                const cx = liveFirst ? liveFirst.innerX : cl.cx;
+                const d = Math.abs(thumbX - cx);
+                if (d < bestD) { bestD = d; hitCluster = cl; }
+              }
+            }
+            const ovGroups = lay?.overviewGroups || [];
             const hitG = ovGroups.find(g => g.segIndices.includes(res.segIdx) && g.mergedCount > 1);
-            avs.expandedGroupRange = hitG ? [hitG.segIndices[0], hitG.segIndices[hitG.segIndices.length - 1]] : null;
+
+            if (hitCluster) {
+              const sIdx = Math.max(0, hitCluster.firstIdx);
+              const eIdx = Math.min(segs.length - 1, hitCluster.lastIdx + 1);
+              avs.expandedGroupRange = [sIdx, eIdx];
+              avs.expandedReason = 'cluster';
+            } else if (hitG) {
+              avs.expandedGroupRange = [hitG.segIndices[0], hitG.segIndices[hitG.segIndices.length - 1]];
+              avs.expandedReason = 'merged';
+            } else {
+              avs.expandedGroupRange = null;
+              avs.expandedReason = 'segment';
+            }
+
             av2.mode = 'detail';
             av2.detailIdx = res.segIdx;
             av2.cooldownUntil = now + MODE_COOLDOWN_MS;
@@ -1926,7 +1944,7 @@
             this._av2UpdatePreview(res.total, segs, furthestTotal, null);
             if (!window.__avsDetailHintShown) {
               window.__avsDetailHintShown = true;
-              this.showToast('慢拖精细调节，快滑返回全览');
+              this.showToast('局部已展开：慢拖选分支或精调，快滑返回全览');
             }
           }
         }, 45);
@@ -1960,14 +1978,7 @@
           drag.dwellSince = 0;
           drag.curVel = 0;
           drag.lastMoveAt = performance.now();
-          // Immediately check proximity if user activated right next to a cluster!
-          if (ovLayout) {
-            const prox = this._specUpdateProximity(drag.anchorScreenX, ovLayout);
-            if (prox.changed) {
-              this._specTriggerClusterAnim(prox.collapsed);
-              ovLayout = this._av2Render(drag.origNodeId, drag.origTime, false);
-            }
-          }
+          // Direction B: No proximity morph on activation — start dwell loop cleanly!
           startDwellLoop();
         } else {
           av2.mode = 'normal';
@@ -2107,16 +2118,7 @@
           }
           rawScreenX = Math.max(0, Math.min(maxScreenX, rawScreenX));
 
-          // Zero-delay proximity cluster expand / hysteresis collapse!
-          if (av2.mode === 'overview') {
-            const prox = this._specUpdateProximity(rawScreenX, layout);
-            if (prox.changed) {
-              this._specTriggerClusterAnim(prox.collapsed);
-              const resTemp = this._av2ResolveTotal(drag.currentTotal, segs);
-              layout = this._av2Render(resTemp.nodeId, resTemp.localTime, false) || layout;
-            }
-          }
-
+          // Direction B: Overview bar stays 100% ROCK-SOLID while dragging (zero twitching / zero proximity morph!)
           if (av2.mode === 'overview' && !drag.hasMovedBeyond8 && Math.abs(rawScreenX - (drag.activatedThumbX ?? drag.anchorScreenX)) > DWELL_MOVE_MIN_PX) {
             drag.hasMovedBeyond8 = true;
             drag.dwellAnchorX = pt.x;
@@ -2124,9 +2126,9 @@
           }
 
           if (av2.mode === 'overview' && drag.hasMovedBeyond8) {
-            if (avs.activeClusterId || Math.abs(pt.x - drag.dwellAnchorX) > DWELL_JITTER_PX || drag.curVel >= DWELL_MAX_VEL) {
+            if (Math.abs(pt.x - drag.dwellAnchorX) > DWELL_JITTER_PX || drag.curVel >= DWELL_MAX_VEL) {
               drag.dwellAnchorX = pt.x;
-              drag.dwellSince = avs.activeClusterId ? 0 : now;
+              drag.dwellSince = now;
               if (av2.dom) av2.dom.root.classList.remove('is-dwelling');
             } else if (!drag.dwellSince) {
               drag.dwellSince = now;
@@ -2213,8 +2215,12 @@
 
           drag.currentTotal = Math.max(0, Math.min(furthestTotal, nextTotal));
           const res = this._av2ResolveTotal(drag.currentTotal, segs);
-          if (res.segIdx !== av2.detailIdx) {
+          const grp = avs.expandedGroupRange;
+          const stayedInUnfoldedGroup = grp && grp.length === 2 && res.segIdx >= grp[0] && res.segIdx <= grp[1];
+          if (res.segIdx !== av2.detailIdx && !stayedInUnfoldedGroup) {
             av2.detailIdx = res.segIdx;
+            avs.expandedGroupRange = null;
+            avs.expandedReason = 'segment';
             const updated = this._av2Render(res.nodeId, res.localTime, true, null, drag.lastThumbScreenX);
             if (updated) {
               drag.detailAnchorPtrX = pt.x;
@@ -2222,6 +2228,7 @@
               drag.lastThumbScreenX = updated.thumbScreenX;
             }
           } else {
+            av2.detailIdx = res.segIdx;
             const updated = this._av2Render(res.nodeId, res.localTime, false, av2.detailOffsetX);
             if (updated) drag.lastThumbScreenX = updated.thumbScreenX;
           }

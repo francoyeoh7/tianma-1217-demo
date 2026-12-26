@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/base.css?v=8" />
   <link rel="stylesheet" href="css/player.css?v=8" />
   <link rel="stylesheet" href="css/axis-v2.css?v=9" />
-  <link rel="stylesheet" href="css/axis-spec.css?v=4" />
+  <link rel="stylesheet" href="css/axis-spec.css?v=5" />
 </head>
 <body>
   <div class="tm-workspace">
@@ -42,7 +42,7 @@
         <button type="button" class="tm-dock-btn is-active" data-spec-preset="mixed10s10m">① 10s vs 10min 悬殊混合</button>
         <button type="button" class="tm-dock-btn" data-spec-preset="denseCluster">② 高频短段密集聚簇</button>
         <button type="button" class="tm-dock-btn" data-spec-preset="crossChapGuard">③ 跨章边界禁合并</button>
-        <button type="button" class="tm-dock-btn" data-spec-preset="fisheyeDense">④ 单簇超5点鱼眼保护</button>
+        <button type="button" class="tm-dock-btn" data-spec-preset="fisheyeDense">④ 单簇超5点密集分支</button>
         <button type="button" class="tm-dock-btn" data-spec-preset="extreme30">⑤ 超多段合并容器</button>
         <button type="button" class="tm-dock-btn" data-spec-preset="underScreen">⑥ 未超单屏·从头生长</button>
         <button type="button" class="tm-dock-btn" data-spec-preset="sparseLong">⑦ 稀疏长段·独立单点</button>
@@ -72,11 +72,9 @@
     </div>
 
     <div class="tm-hint-bar">
-      <b>交互验收指南：</b>
-      长按/拖底条进全览 → <b>密集圆点(&lt;16pt竖/&lt;20pt横)合并为叠加月牙</b> ·
-      拖近聚合点 <b>±24pt 零延迟展开</b>（端点锁定不漂移，松手磁吸弹选项）·
-      停在<b>10:00长段内部 ≥0.5s</b> 触发局部精调（84%展开 · 快滑退回）·
-      上方控制台可一键切 <b>三档(1:2:3.5) vs 纯线性(1:60)</b> 及全部 <b>7 种规范场景</b>
+      <b>方案 B 统一交互（零抽搐、无多余装饰）：</b>
+      长按/拖底条进全览 → <b>拖动全程轴纹丝不动</b>（密集分支呈双层叠影点 · 超多段自动同章合并容器 · 4pt 红轴）·
+      无论停在<b>聚合圆点</b>、<b>合并段</b>还是<b>10:00长段</b>上满 <b>0.45s</b>，<b>统一局部放大展开</b>（选分支 / 调画面一套逻辑 · 快滑退回全览）
     </div>
   </div>
 
@@ -84,7 +82,7 @@
   <script src="js/data.js?v=8"></script>
   <script src="js/player.js?v=8"></script>
   <script src="js/axis-v2.js?v=8"></script>
-  <script src="js/axis-spec.js?v=4"></script>
+  <script src="js/axis-spec.js?v=6"></script>
   <script>
     (function () {
       const phone = document.getElementById('tmPhone');
