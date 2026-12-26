@@ -1438,10 +1438,10 @@
         const maxCols = orderedRows.reduce((m, r) => Math.max(m, r.length), 1);
         const longEdges = visibleEdges.filter(e => (nodeMap.get(e.to).row - nodeMap.get(e.from).row) >= 2);
         const legacyExtraSide = isLegacy ? Math.min(82, Math.max(24, Math.ceil(longEdges.length / 2) * 5.5 + 14)) : 0;
-        const sideExtra = (!isLegacy && longEdges.length > 0) ? 18 : 0;
 
+        // STRICT RULE: New routing NEVER inflates canvas width beyond exact card formula W(N) = 92*N + 32!
         const coreW = maxCols <= 4 ? VP_BASE_W : (maxCols * CARD_W + (maxCols - 1) * GAP_X + 48);
-        const canvasW = Math.max(VP_BASE_W, coreW + legacyExtraSide * 2 + sideExtra * 2);
+        const canvasW = Math.max(VP_BASE_W, coreW + legacyExtraSide * 2);
         const spineX = Math.round(canvasW / 2);
 
         const positions = {};
@@ -1607,16 +1607,34 @@
           });
           sideLaneCount = laneL + laneR;
         } else {
-          const leftTrunkX = 16, rightTrunkX = canvasW - 16;
+          // Inner-Hugging Single Side Trunk: hugs the actual cards of intermediate rows (NEVER swings outward into empty black void or expands canvas!)
           let usedL = false, usedR = false;
           const tryCorridor = !isDraft && routingMode === 'smartBus';
           const usedCorridors = [];
           const t = Math.max(0.15, Math.min(0.95, bezierTension));
 
+          const computeInnerHuggingTrunkX = (fromRow, toRow, goLeft) => {
+            let minX = Infinity, maxX = -Infinity;
+            for (let r = fromRow + 1; r < toRow; r++) {
+              (orderedRows[r] || []).forEach((n) => {
+                const p = positions[n.id];
+                if (p) {
+                  if (p.x < minX) minX = p.x;
+                  if (p.x + p.w > maxX) maxX = p.x + p.w;
+                }
+              });
+            }
+            if (!Number.isFinite(minX)) return goLeft ? 12 : (canvasW - 12);
+            // Hug 16pt outside the intermediate rows' actual content bounds, clamped strictly inside the existing 24pt safe padding (12pt from edge)!
+            return goLeft
+              ? Math.max(12, Math.round(minX - 16))
+              : Math.min(canvasW - 12, Math.round(maxX + 16));
+          };
+
           // Helper: smooth 3-segment Bézier path (S-exit -> vertical corridor/trunk -> S-entry) matching adjacent curve tension!
           const bezierLongPath = (x1, y1, vx, x2, y2) => {
             const totalY = y2 - y1;
-            const drop = Math.min(36, Math.max(18, totalY * 0.18));
+            const drop = Math.min(44, Math.max(20, totalY * 0.2));
             const ye = y1 + drop;
             const yi = y2 - drop;
             const c1y = y1 + drop * t;
@@ -1647,7 +1665,7 @@
               }
             }
 
-            const outY = y1 + 15, inY = y2 - 15;
+            const outY = y1 + 16, inY = y2 - 16;
             if (corrX !== null) {
               const d = useBezier
                 ? bezierLongPath(x1, y1, corrX, x2, y2)
@@ -1656,7 +1674,7 @@
             } else {
               const goLeft = (x1 + x2) / 2 < spineX;
               if (goLeft) usedL = true; else usedR = true;
-              const trunkX = goLeft ? leftTrunkX : rightTrunkX;
+              const trunkX = computeInnerHuggingTrunkX(fn.row, tn.row, goLeft);
               const d = useBezier
                 ? bezierLongPath(x1, y1, trunkX, x2, y2)
                 : roundedPolyline([[x1, y1], [x1, outY], [trunkX, outY], [trunkX, inY], [x2, inY], [x2, y2]], 9);
